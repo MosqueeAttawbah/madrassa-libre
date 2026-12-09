@@ -1,0 +1,88 @@
+apply plugin: 'com.android.application'
+
+// Version marque blanche : identifiant et nom de l'application propres à la structure,
+// lus dans les variables d'environnement (GitHub Actions) ou dans le fichier .env à la racine.
+// Défauts : fr.madrassa.gestion / Madrassa. Rien de propre à une structure n'est écrit ici.
+def lireEnv = { String cle ->
+    def v = System.getenv(cle)
+    if (v) return v.trim()
+    def f = rootProject.file('../.env')
+    if (f.exists()) {
+        def ligne = f.readLines('UTF-8').find { it.trim().startsWith(cle + '=') }
+        if (ligne) return ligne.substring(ligne.indexOf('=') + 1).trim().replaceAll(/^["']|["']$/, '')
+    }
+    return null
+}
+def idAppli = lireEnv('VITE_ANDROID_ID') ?: 'fr.madrassa.gestion'
+// Ressource Android : antislash, apostrophes et guillemets échappés (« L'école » → L\'école)
+def nomAppli = (lireEnv('VITE_NOM_APPLI') ?: 'Madrassa').replace('\\', '\\\\').replace("'", "\\'").replace('"', '\\"')
+
+android {
+    namespace = "fr.madrassa.gestion"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId idAppli
+        resValue "string", "app_name", nomAppli
+        resValue "string", "title_activity_main", nomAppli
+        resValue "string", "package_name", idAppli
+        resValue "string", "custom_url_scheme", idAppli
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // Incrémentés à chaque publication : .\scripts\build-apk.ps1 -Bundle -VersionCode 2 -VersionName 1.1
+        versionCode((project.findProperty('madrassaVersionCode') ?: '1') as Integer)
+        versionName((project.findProperty('madrassaVersionName') ?: '1.0') as String)
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        // Clé de production : chemin et mots de passe lus dans l'environnement (voir docs/PLAY_STORE.md)
+        release {
+            if (System.getenv('MADRASSA_KEYSTORE')) {
+                storeFile file(System.getenv('MADRASSA_KEYSTORE'))
+                storePassword System.getenv('MADRASSA_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('MADRASSA_KEY_ALIAS')
+                keyPassword System.getenv('MADRASSA_KEY_PASSWORD') ?: System.getenv('MADRASSA_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig System.getenv('MADRASSA_KEYSTORE') ? signingConfigs.release : null
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

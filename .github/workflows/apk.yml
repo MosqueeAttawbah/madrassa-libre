@@ -1,0 +1,112 @@
+# Application Android (APK) de la structure, construite par GitHub : aucun outil à installer sur votre ordinateur.
+# À lancer une fois à l'installation (onglet Actions → « Application Android (APK) » → Run workflow), puis seulement
+# quand la mise à jour automatique l'annonce (changement de la partie Android). Les autres mises à jour arrivent
+# toutes seules dans l'appli installée, depuis votre site.
+# L'APK signée est publiée dans votre Supabase (fichier public structure/madrassa.apk) : c'est le lien proposé aux familles.
+name: Application Android (APK)
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    if: vars.SUPABASE_PROJECT_REF != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PROJET: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      VITE_SUPABASE_URL: https://${{ vars.SUPABASE_PROJECT_REF }}.supabase.co
+      VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      VITE_APP_URL: ${{ vars.APP_URL }}
+      VITE_NOM_APPLI: ${{ vars.NOM_APPLI || 'Madrassa' }}
+      VITE_ANDROID_ID: ${{ vars.ANDROID_ID }}
+      VITE_LIEN_APK: ${{ vars.LIEN_APK }}
+      VITE_PUSH_ENABLED: ${{ secrets.GOOGLE_SERVICES_JSON != '' && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier les réglages
+        run: |
+          manque=""
+          for v in VITE_SUPABASE_ANON_KEY VITE_APP_URL VITE_ANDROID_ID SUPABASE_ACCESS_TOKEN; do [ -z "${!v}" ] && manque="$manque $v"; done
+          if [ -n "$manque" ]; then echo "::error::Réglages manquants :$manque (voir docs/INSTALLER_SA_STRUCTURE.md, étape GitHub)."; exit 1; fi
+          if [ "$VITE_ANDROID_ID" = "fr.madrassa.gestion" ]; then echo "::error::ANDROID_ID doit être propre à votre structure (ex. org.mosqueeexemple.madrassa)."; exit 1; fi
+
+      - name: Clé de signature (créée une seule fois, gardée dans les secrets GitHub)
+        id: cle
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_MDP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GH_TOKEN: ${{ secrets.JETON_GITHUB }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            if [ -z "$GH_TOKEN" ]; then echo "::error::Secret JETON_GITHUB manquant : il sert à enregistrer la clé de signature créée à la première APK."; exit 1; fi
+            MDP=$(openssl rand -hex 24); echo "::add-mask::$MDP"
+            keytool -genkeypair -v -keystore "$RUNNER_TEMP/cle.jks" -alias madrassa -keyalg RSA -keysize 4096 -validity 10000 \
+              -storepass "$MDP" -keypass "$MDP" -dname "CN=$VITE_NOM_APPLI, O=$VITE_NOM_APPLI, C=FR" > /dev/null 2>&1
+            base64 -w0 "$RUNNER_TEMP/cle.jks" | gh secret set ANDROID_KEYSTORE_BASE64 --repo "${{ github.repository }}"
+            printf '%s' "$MDP" | gh secret set ANDROID_KEYSTORE_PASSWORD --repo "${{ github.repository }}"
+            echo "::notice::Clé de signature créée et rangée dans les secrets du dépôt (ANDROID_KEYSTORE_*). Ne supprimez jamais ces secrets."
+          else
+            MDP="$KEYSTORE_MDP"; echo "::add-mask::$MDP"
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/cle.jks"
+          fi
+          echo "MADRASSA_KEYSTORE=$RUNNER_TEMP/cle.jks" >> "$GITHUB_ENV"
+          echo "MADRASSA_KEYSTORE_PASSWORD=$MDP" >> "$GITHUB_ENV"
+          echo "MADRASSA_KEY_ALIAS=madrassa" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: "Notifications (facultatif) : secret GOOGLE_SERVICES_JSON = contenu de google-services.json (Firebase)"
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json; echo "Notifications activées."; else echo "Notifications non configurées (facultatif)."; fi
+
+      - name: Construire le site embarqué
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          if grep -q service_role dist/assets/*.js; then echo "::error::Clé de service dans le bundle : arrêt."; exit 1; fi
+          rm -rf dist/maj dist/*.apk
+          npx cap sync android
+
+      - name: Construire et signer l'APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease "-PmadrassaVersionCode=$((1000 + ${{ github.run_number }}))" "-PmadrassaVersionName=1.${{ github.run_number }}"
+
+      - name: Publier l'APK (lien proposé aux familles)
+        run: |
+          CLE=$(npx --yes supabase@3.5.0 projects api-keys --project-ref "$PROJET" -o json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const k=JSON.parse(s);const a=Array.isArray(k)?k:(k.keys||[]);const x=a.find(e=>e.name==='service_role'||e.type==='secret');process.stdout.write((x&&(x.api_key||x.key))||'')})")
+          if [ -z "$CLE" ]; then echo "::error::Clé de service introuvable."; exit 1; fi
+          echo "::add-mask::$CLE"
+          AUTH=(-H "apikey: $CLE"); case "$CLE" in sb_*) ;; *) AUTH+=(-H "Authorization: Bearer $CLE");; esac
+          curl -fsS -X POST "$VITE_SUPABASE_URL/storage/v1/object/structure/madrassa.apk" \
+            "${AUTH[@]}" -H "x-upsert: true" -H "cache-control: no-cache" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @app/build/outputs/apk/release/app-release.apk > /dev/null
+          echo "::notice::APK publiée : $VITE_SUPABASE_URL/storage/v1/object/public/structure/madrassa.apk"
+        working-directory: android
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: madrassa-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30

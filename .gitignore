@@ -1,0 +1,27 @@
+node_modules
+dist
+.env
+android/app/build
+android/.gradle
+*.keystore
+*.jks
+supabase/functions/.env
+android/app/google-services.json
+supabase/.secrets-locaux.txt
+supabase/.temp/
+
+.vercel
+
+# --- Partage du code (05/12/2026) : jamais de données réelles ni de binaires ---
+livrables/
+sauvegardes/
+*.apk
+*.aab
+tsconfig.tsbuildinfo
+supabase/functions/**/.env*
+**/.secrets*
+*.pem
+*.p12
+
+# Journal interne (noms de familles réels)
+PROJET.md

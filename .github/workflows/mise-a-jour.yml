@@ -1,0 +1,143 @@
+# Mise à jour automatique d'une structure (version marque blanche).
+# Chaque nuit, et à la demande (onglet Actions → « Mise à jour automatique » → Run workflow) :
+#   1. récupère la dernière version du dépôt d'origine ;
+#   2. vérifie les règles de sécurité de la base (tests) ;
+#   3. met à jour VOTRE base Supabase (migrations) puis VOS fonctions serveur ;
+#   4. publie le code dans votre dépôt → Vercel republie votre site, et l'appli Android se met à jour d'elle-même.
+# Rien ne se passe tant que la variable SUPABASE_PROJECT_REF n'est pas réglée (voir docs/INSTALLER_SA_STRUCTURE.md).
+# Ne modifiez pas ce fichier ni aucun fichier du dépôt : vos réglages vivent dans Vercel, GitHub et l'application.
+name: Mise à jour automatique
+
+on:
+  schedule:
+    - cron: '17 2 * * *'   # chaque nuit vers 3 h (heure de Paris)
+  workflow_dispatch:
+    inputs:
+      email_admin:
+        description: "Première installation seulement : e-mail du compte administrateur créé dans Supabase (sinon laisser vide)"
+        required: false
+        default: ''
+      forcer:
+        description: "Tout redéployer même sans nouvelle version"
+        type: boolean
+        default: false
+
+concurrency:
+  group: mise-a-jour
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  mise-a-jour:
+    if: vars.SUPABASE_PROJECT_REF != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DEPOT_SOURCE: ${{ vars.DEPOT_SOURCE || 'https://github.com/MosqueeAttawbah/madrassa-libre.git' }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJET: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_YES: '1'
+      CLI: npx --yes supabase@3.5.0
+    steps:
+      - name: Récupérer votre dépôt
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # JETON_GITHUB (recommandé) : nécessaire quand une mise à jour modifie les fichiers .github/workflows
+          token: ${{ secrets.JETON_GITHUB || github.token }}
+
+      - name: Chercher une nouvelle version
+        id: version
+        run: |
+          git config user.name "mise-a-jour-automatique"
+          git config user.email "actions@users.noreply.github.com"
+          git remote add source "$DEPOT_SOURCE"
+          git fetch --quiet source main
+          AVANT=$(git rev-parse HEAD)
+          if git merge-base --is-ancestor source/main HEAD; then
+            echo "Votre dépôt est déjà à jour."
+            echo "nouvelle=false" >> "$GITHUB_OUTPUT"
+          elif git merge-base --is-ancestor HEAD source/main; then
+            git merge --ff-only --quiet source/main
+            echo "Nouvelle version : $(git log --oneline -1)"
+            git log --oneline "$AVANT..HEAD" | head -50
+            echo "nouvelle=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Votre dépôt contient des modifications qui ne viennent pas du dépôt d'origine : la mise à jour automatique est impossible. Vos réglages doivent être dans Vercel, GitHub et l'application, jamais dans les fichiers. Voir docs/INSTALLER_SA_STRUCTURE.md, section « Dépannage »."
+            exit 1
+          fi
+          # Une nouvelle APK n'est nécessaire que si la partie Android change (le reste arrive par mise à jour automatique)
+          if [ "$(git rev-parse HEAD)" != "$AVANT" ] && git diff --name-only "$AVANT" HEAD | grep -qE '^(android/|capacitor\.config\.ts$)'; then
+            echo "android=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Préparer
+        if: steps.version.outputs.nouvelle == 'true' || inputs.forcer == true || (inputs.email_admin || '') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Vérifier les règles de sécurité de la base (tests)
+        if: steps.version.outputs.nouvelle == 'true' || inputs.forcer == true || (inputs.email_admin || '') != ''
+        run: |
+          npm ci --no-audit --no-fund
+          npm run test:sql
+
+      - name: Mettre à jour la base de données
+        if: steps.version.outputs.nouvelle == 'true' || inputs.forcer == true || (inputs.email_admin || '') != ''
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo "::error::Secrets SUPABASE_ACCESS_TOKEN et SUPABASE_DB_PASSWORD manquants (Settings → Secrets and variables → Actions)."; exit 1
+          fi
+          $CLI link --project-ref "$PROJET" --password "$SUPABASE_DB_PASSWORD"
+          $CLI db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
+
+      - name: Première installation (administrateur, secrets des notifications)
+        if: (inputs.email_admin || '') != ''
+        env:
+          EMAIL_ADMIN: ${{ inputs.email_admin }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then echo "::error::Variable APP_URL manquante (adresse de votre site, ex. https://votre-ecole.vercel.app)."; exit 1; fi
+          SECRET=$(openssl rand -hex 32); echo "::add-mask::$SECRET"
+          $CLI secrets set --project-ref "$PROJET" "APP_URL=${APP_URL%/}" "NOTIFICATIONS_SECRET=$SECRET" > /dev/null
+          URL_FN="https://$PROJET.supabase.co/functions/v1/envoyer-notifications"
+          cat > /tmp/installation.sql <<SQL
+          delete from vault.secrets where name in ('notifications_secret', 'notifications_url');
+          select vault.create_secret('$SECRET', 'notifications_secret');
+          select vault.create_secret('$URL_FN', 'notifications_url');
+          SQL
+          $CLI db query --remote -f /tmp/installation.sql > /dev/null
+          rm -f /tmp/installation.sql
+          EMAIL_SQL=$(printf '%s' "$EMAIL_ADMIN" | sed "s/'/''/g")
+          $CLI db query --remote "select public.installer_premier_admin('$EMAIL_SQL') is not null as administrateur_cree"
+
+      - name: Mettre à jour les fonctions serveur
+        if: steps.version.outputs.nouvelle == 'true' || inputs.forcer == true || (inputs.email_admin || '') != ''
+        run: $CLI functions deploy --project-ref "$PROJET" --use-api --yes
+
+      - name: Publier (Vercel republie votre site)
+        if: steps.version.outputs.nouvelle == 'true'
+        run: |
+          if ! git push origin HEAD:main; then
+            echo "::error::Publication refusée. Si la mise à jour modifie .github/workflows, ajoutez le secret JETON_GITHUB (voir le guide)."; exit 1
+          fi
+
+      - name: Nouvelle APK nécessaire
+        if: steps.version.outputs.android == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.JETON_GITHUB || github.token }}
+        run: |
+          echo "::notice::Cette version modifie la partie Android : construction d'une nouvelle APK."
+          gh workflow run apk.yml --ref main || echo "::warning::Lancez « Application Android (APK) » à la main dans l'onglet Actions."
+
+      - name: Garder la mise à jour automatique active
+        # GitHub suspend les tâches planifiées d'un dépôt sans activité depuis 60 jours : on la réactive à chaque passage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/mise-a-jour.yml/enable" || true

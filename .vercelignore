@@ -1,0 +1,17 @@
+android
+supabase
+livrables
+scripts
+docs
+assets
+.env
+.env.*
+!.env.example
+*.md
+# 13/11 : jamais de secrets ni de copies de travail chez Vercel (une sauvegarde contenait functions.env)
+sauvegardes
+*.env
+**/*.env
+*.jks
+*.keystore
+*.apk.idsig

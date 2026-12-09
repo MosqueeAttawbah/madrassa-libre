@@ -1,0 +1,288 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Check, ChevronRight, NotebookPen, Plus, Trash2, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { useParams } from 'react-router-dom'
+import type { z } from 'zod'
+import { TopBar } from '../../components/shell/TopBar'
+import { GradeEntryTable, isValidGrade } from '../../components/teacher/GradeEntryTable'
+import { ActionBar } from '../../components/ui/ActionBar'
+import { Badge } from '../../components/ui/Badge'
+import { BottomSheet } from '../../components/ui/BottomSheet'
+import { Button } from '../../components/ui/Button'
+import { SelectField, TextField } from '../../components/ui/Field'
+import { Card } from '../../components/ui/PressableCard'
+import { Async, EmptyState, ListSkeleton } from '../../components/ui/States'
+import { useToast } from '../../components/ui/Toast'
+import { formatDate, todayIso } from '../../lib/format'
+import { normaliser } from '../../lib/search'
+import { api } from '../../lib/api'
+import { dictionary, t } from '../../lib/i18n'
+import { haptic } from '../../lib/native/haptics'
+import { evaluationSchema, type EvaluationForm } from '../../lib/schemas'
+import { useSession } from '../../lib/hooks/session'
+import { useClass, useClassGrades, useClassRoster, useDeleteEvaluation, useMatieresMasquees, useSubmitGrades } from '../../lib/hooks/teacher'
+import type { Grade } from '../../lib/types'
+
+interface Evaluation { key: string; intitule: string; matiere: string; date: string; bareme: number; coefficient: number; notes: Grade[] }
+
+function grouper(grades: Grade[]): Evaluation[] {
+  const map = new Map<string, Evaluation>()
+  for (const g of grades) {
+    const key = `${g.date}|${g.matiere}|${g.intitule ?? ''}`
+    const ev = map.get(key) ?? { key, intitule: g.intitule ?? g.matiere, matiere: g.matiere, date: g.date, bareme: g.bareme, coefficient: g.coefficient, notes: [] }
+    ev.notes.push(g)
+    map.set(key, ev)
+  }
+  return [...map.values()].sort((a, b) => b.date.localeCompare(a.date))
+}
+
+// Matières ajoutées par le professeur avec « + » (mémorisées sur l'appareil ; celles déjà utilisées dans la classe reviennent d'elles-mêmes)
+const CLE_MATIERES = 'madrassa.matieres'
+const lireMatieres = (): string[] => { try { return JSON.parse(localStorage.getItem(CLE_MATIERES) ?? '[]') as string[] } catch { return [] } }
+const memoriserMatieres = (m: string[]) => { try { localStorage.setItem(CLE_MATIERES, JSON.stringify(m)) } catch { /* stockage indisponible */ } }
+const sansDoublon = (liste: string[]) => {
+  const vus = new Set<string>()
+  return liste.map((m) => m.trim()).filter((m) => {
+    const k = normaliser(m)
+    if (!m || vus.has(k)) return false
+    vus.add(k); return true
+  })
+}
+
+export default function GradesPage() {
+  const { classId = '' } = useParams()
+  const me = useSession()
+  const toast = useToast()
+  const classe = useClass(classId)
+  const roster = useClassRoster(classId)
+  const grades = useClassGrades(classId)
+  const submitGrades = useSubmitGrades(classId)
+  const deleteEvaluation = useDeleteEvaluation(classId)
+  const masqueesSrv = useMatieresMasquees()
+
+  const [creation, setCreation] = useState(false)
+  const [evaluation, setEvaluation] = useState<EvaluationForm | null>(null)
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [comments, setComments] = useState<Record<string, string>>({})
+  const [absents, setAbsents] = useState<Record<string, boolean>>({})
+  const [envoi, setEnvoi] = useState(false)
+  // Évaluation déjà enregistrée ouverte pour compléter / corriger : élève -> note existante
+  const [existantes, setExistantes] = useState<Record<string, Grade>>({})
+
+  const form = useForm<z.input<typeof evaluationSchema>, unknown, EvaluationForm>({
+    resolver: zodResolver(evaluationSchema),
+    defaultValues: { intitule: '', matiere: dictionary.grades.subjects[0], date: todayIso(), bareme: '20', coefficient: '1' },
+  })
+  const evaluations = useMemo(() => grouper(grades.data ?? []), [grades.data])
+  const [ajoutees, setAjoutees] = useState<string[]>(lireMatieres)
+  const [nouvelle, setNouvelle] = useState<string | null>(null)
+  // Matières retirées des suggestions (base : pour ce compte, ou pour tous si retirées par l'admin / le compte école).
+  // Les notes et évaluations déjà enregistrées dans ces matières ne sont jamais touchées.
+  const masquees = useMemo(() => (masqueesSrv.data ?? []).map((m) => m.matiere), [masqueesSrv.data])
+  const pourTous = me.real_role === 'admin' || !!me.compte_ecole
+  const matieres = useMemo(() => {
+    const cachees = new Set(masquees.map(normaliser))
+    return sansDoublon([...dictionary.grades.subjects, ...ajoutees, ...(grades.data ?? []).map((g) => g.matiere)]).filter((m) => !cachees.has(normaliser(m)))
+  }, [ajoutees, masquees, grades.data])
+  useEffect(() => { if (!creation) setNouvelle(null) }, [creation])
+  // La matière ajoutée n'est sélectionnable qu'une fois présente dans la liste (rendu suivant)
+  const [aChoisir, setAChoisir] = useState<string | null>(null)
+  useEffect(() => {
+    if (aChoisir && matieres.includes(aChoisir)) { form.setValue('matiere', aChoisir, { shouldValidate: true }); setAChoisir(null) }
+  }, [aChoisir, matieres, form])
+
+  async function retirerMatiere() {
+    const m = form.getValues('matiere')
+    const nbEval = evaluations.filter((ev) => normaliser(ev.matiere) === normaliser(m)).length
+    const portee = pourTous ? 'pour TOUS les comptes de l’appli' : 'de votre liste seulement (les autres professeurs la gardent)'
+    if (!m || !window.confirm(`Retirer « ${m} » des matières proposées, ${portee} ?
+
+Les évaluations et les notes déjà enregistrées dans cette matière sont conservées`
+      + (nbEval ? ` (${nbEval} évaluation(s) dans cette classe) et restent sur les bulletins.` : ' et restent sur les bulletins.'))) return
+    try {
+      await api.masquerMatiere(m, true)
+      await masqueesSrv.mutate()
+      const reste = ajoutees.filter((x) => normaliser(x) !== normaliser(m)); setAjoutees(reste); memoriserMatieres(reste)
+      const autre = matieres.find((x) => normaliser(x) !== normaliser(m))
+      form.setValue('matiere', autre ?? '', { shouldValidate: true })
+      toast.show(`« ${m} » retirée ${pourTous ? 'pour tout le monde' : 'de votre liste'}.`)
+    } catch (e) { toast.show((e as Error).message, { tone: 'error' }) }
+  }
+
+  function ajouterMatiere() {
+    const m = (nouvelle ?? '').trim()
+    if (m.length < 2) return
+    // Une matière retirée puis ajoutée à nouveau redevient proposée
+    const cachee = masquees.find((x) => normaliser(x) === normaliser(m))
+    if (cachee) void api.masquerMatiere(cachee, false).then(() => masqueesSrv.mutate()).catch(() => undefined)
+    const existante = matieres.find((x) => normaliser(x) === normaliser(m))
+    if (!existante) { const liste = [...ajoutees, m]; setAjoutees(liste); memoriserMatieres(liste) }
+    setAChoisir(existante ?? m)
+    setNouvelle(null)
+  }
+
+  const saisies = Object.entries(values).filter(([id, v]) => v.trim() !== '' && !absents[id])
+  const nbAbsents = Object.values(absents).filter(Boolean).length
+  const invalides = evaluation ? saisies.some(([, v]) => !isValidGrade(v, evaluation.bareme)) : false
+  const modification = Object.keys(existantes).length > 0
+  // Créateur de l'évaluation = auteur de sa première ligne ; lui seul (ou l'administrateur) peut la supprimer
+  const createur = Object.values(existantes).sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''))[0]?.cree_par
+  const peutSupprimer = modification && !me.impersonating && (me.real_role === 'admin' || createur === me.real_id)
+
+  function ouvrir(ev: Evaluation) {
+    const ex: Record<string, Grade> = {}, v: Record<string, string> = {}, c: Record<string, string> = {}, a: Record<string, boolean> = {}
+    for (const g of ev.notes) {
+      ex[g.student_id] = g
+      if (g.note !== null) v[g.student_id] = String(g.note).replace('.', ',')
+      if (g.appreciation) c[g.student_id] = g.appreciation
+      if (g.absent) a[g.student_id] = true
+    }
+    setExistantes(ex); setValues(v); setComments(c); setAbsents(a)
+    setEvaluation({ intitule: ev.notes[0]?.intitule ?? ev.intitule, matiere: ev.matiere, date: ev.date, bareme: ev.bareme, coefficient: ev.coefficient })
+  }
+  async function supprimerEvaluation() {
+    if (!evaluation) return
+    const lignes = Object.values(existantes)
+    if (!lignes.length || !window.confirm(`Supprimer l'évaluation « ${evaluation.intitule} » du ${formatDate(evaluation.date)} et ses ${lignes.length} ligne(s) ? Cette action est définitive.`)) return
+    setEnvoi(true)
+    try {
+      await deleteEvaluation({ date: evaluation.date, matiere: evaluation.matiere, intitule: lignes[0]!.intitule ?? null })
+      haptic.success(); toast.show('Évaluation supprimée.'); fermer()
+    } catch (e) {
+      haptic.error(); toast.show((e as Error).message, { tone: 'error' })
+    } finally { setEnvoi(false) }
+  }
+
+  function fermer() { setEvaluation(null); setValues({}); setComments({}); setAbsents({}); setExistantes({}) }
+
+  async function enregistrer() {
+    if (!evaluation || !roster.data) return
+    setEnvoi(true)
+    try {
+      // Tous les élèves de la classe sont enregistrés : champ vide = non noté
+      const entries = roster.data.map((s) => {
+        const absent = !!absents[s.id]
+        const v = absent ? '' : (values[s.id] ?? '').trim()
+        return { id: existantes[s.id]?.id, student_id: s.id, note: v === '' ? null : Number(v.replace(',', '.')), absent, appreciation: comments[s.id]?.trim() || null }
+      }).filter((e) => {
+        const g = e.id ? existantes[e.student_id] : undefined
+        return !g || g.note !== e.note || !!g.absent !== e.absent || (g.appreciation ?? null) !== e.appreciation
+      })
+      await submitGrades(evaluation, entries)
+      haptic.success()
+      toast.show(t('grades.saved'))
+      fermer()
+    } catch (e) {
+      haptic.error()
+      toast.show((e as Error).message, { tone: 'error' })
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  // Mode saisie
+  if (evaluation) {
+    return (
+      <>
+        <TopBar title={evaluation.intitule} back={`/classes/${classId}/grades`}
+          subtitle={`${evaluation.matiere} · ${formatDate(evaluation.date)} · /${evaluation.bareme} · coef. ${evaluation.coefficient}`}
+          actions={peutSupprimer ? (
+            <Button variant="ghost" size="sm" className="me-1 text-danger" aria-label="Supprimer l’évaluation" disabled={envoi} onClick={() => void supprimerEvaluation()}>
+              <Trash2 aria-hidden size={18} /><span className="hidden sm:inline">Supprimer l’évaluation</span>
+            </Button>) : undefined} />
+        <div className="mx-auto lg:mx-0 max-w-2xl px-3 lg:px-8">
+          <p className="mb-2 px-1 text-xs text-muted">Un champ laissé vide est enregistré « non noté ». Cochez « Abs. » pour un élève absent : « abs » sur le bulletin.</p>
+          <Async {...roster} onRetry={() => void roster.mutate()} skeleton={<ListSkeleton rows={8} />}>
+            {(list) => (
+              <GradeEntryTable roster={list} bareme={evaluation.bareme} values={values} comments={comments} absents={absents}
+                onAbsent={(id, a) => setAbsents((s) => ({ ...s, [id]: a }))}
+                onValue={(id, v) => setValues((s) => ({ ...s, [id]: v }))} onComment={(id, v) => setComments((s) => ({ ...s, [id]: v }))} />
+            )}
+          </Async>
+        </div>
+        <ActionBar>
+          <div className="contents">
+            <Button variant="secondary" size="lg" onClick={fermer}>{t('common.cancel')}</Button>
+            <Button size="lg" className="flex-1" disabled={!roster.data || invalides || envoi || me.impersonating} onClick={() => void enregistrer()}>
+              {me.impersonating ? t('common.readOnly') : (modification ? `Mettre à jour (${saisies.length} notés)` : t('grades.saveGrades', { n: saisies.length })) + (nbAbsents ? ` · ${nbAbsents} abs.` : '')}
+            </Button>
+          </div>
+        </ActionBar>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <TopBar title={`${t('nav.grades')} — ${classe.data?.nom_classe ?? ''}`} back={`/classes/${classId}`}
+        actions={<Button size="sm" onClick={() => setCreation(true)} className="me-1"><Plus aria-hidden size={18} /><span className="hidden sm:inline">{t('grades.newEval')}</span></Button>} />
+      <div className="mx-auto lg:mx-0 max-w-2xl space-y-3 px-4 lg:px-8">
+        <Button size="lg" block onClick={() => setCreation(true)}><Plus aria-hidden size={20} />{t('grades.newEval')}</Button>
+        <h2 className="pt-2 text-sm font-semibold text-muted">{t('grades.history')}</h2>
+        <Async {...grades} onRetry={() => void grades.mutate()} skeleton={<ListSkeleton rows={3} height="h-20" />}
+          isEmpty={(d) => d.length === 0} empty={<EmptyState icon={NotebookPen} title={t('grades.noEval')} />}>
+          {() => evaluations.map((ev) => {
+            const notes = ev.notes.map((n) => n.note).filter((n): n is number => n !== null)
+            const moy = notes.length ? notes.reduce((a, b) => a + b, 0) / notes.length : null
+            const abs = ev.notes.filter((n) => n.absent).length
+            return (
+              <button key={ev.key} type="button" onClick={() => ouvrir(ev)} className="block w-full text-start"
+                aria-label={`${ev.intitule} : compléter ou modifier les notes`}>
+                <Card className="flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold">{ev.intitule}</div>
+                    <div className="text-sm text-muted">{ev.matiere} · {formatDate(ev.date)} · coef. {ev.coefficient}</div>
+                    <div className="text-xs text-muted">{notes.length} noté{notes.length > 1 ? 's' : ''} sur {roster.data?.length ?? ev.notes.length}{abs ? ` · ${abs} abs.` : ''} · toucher pour compléter / modifier</div>
+                  </div>
+                  {moy !== null && <Badge tone="primary">{t('grades.average')} {moy.toFixed(1).replace('.', ',')}/{ev.bareme}</Badge>}
+                  <ChevronRight aria-hidden size={18} className="shrink-0 text-muted rtl:rotate-180" />
+                </Card>
+              </button>
+            )
+          })}
+        </Async>
+      </div>
+
+      <BottomSheet open={creation} onOpenChange={setCreation} title={t('grades.newEval')} description={classe.data?.nom_classe}>
+        <form noValidate className="grid grid-cols-2 gap-3" onSubmit={form.handleSubmit((v) => { setExistantes({}); setValues({}); setComments({}); setAbsents({}); setEvaluation(v); setCreation(false) })}>
+          <div className="col-span-2">
+            <TextField label={t('grades.label')} placeholder="Ex. Récitation sourate Al-Mulk" error={form.formState.errors.intitule?.message} {...form.register('intitule')} />
+          </div>
+          <div className="col-span-2 space-y-2">
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <SelectField label={t('grades.subject')} error={form.formState.errors.matiere?.message} {...form.register('matiere')}>
+                  {matieres.map((m) => <option key={m}>{m}</option>)}
+                </SelectField>
+              </div>
+              <Button type="button" variant="secondary" aria-label={t('grades.addSubject')} title={t('grades.addSubject')}
+                className="h-12 w-12 shrink-0 !px-0" onClick={() => setNouvelle(nouvelle === null ? '' : null)}>
+                <Plus aria-hidden size={22} />
+              </Button>
+              <Button type="button" variant="secondary" aria-label="Retirer cette matière de la liste" title="Retirer cette matière de la liste"
+                className="h-12 w-12 shrink-0 !px-0 text-danger" disabled={matieres.length <= 1} onClick={() => void retirerMatiere()}>
+                <X aria-hidden size={22} />
+              </Button>
+            </div>
+            {nouvelle !== null && (
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <TextField label={t('grades.newSubject')} placeholder={t('grades.newSubjectPlaceholder')} autoFocus value={nouvelle}
+                    onChange={(e) => setNouvelle(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ajouterMatiere() } }} />
+                </div>
+                <Button type="button" className="h-12 shrink-0" disabled={nouvelle.trim().length < 2} onClick={ajouterMatiere}>
+                  <Check aria-hidden size={18} />{t('common.add')}
+                </Button>
+              </div>
+            )}
+          </div>
+          <TextField label={t('grades.outOf')} inputMode="decimal" error={form.formState.errors.bareme?.message} {...form.register('bareme')} />
+          <TextField label={t('grades.coefficient')} inputMode="decimal" error={form.formState.errors.coefficient?.message} {...form.register('coefficient')} />
+          <div className="col-span-2"><TextField label={t('grades.date')} type="date" max={todayIso()} {...form.register('date')} /></div>
+          <Button type="submit" size="lg" block className="col-span-2">{t('teacher.enterGrades')}</Button>
+        </form>
+      </BottomSheet>
+    </>
+  )
+}

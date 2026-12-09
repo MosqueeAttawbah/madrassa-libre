@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fond natif identique au splash : aucun flash blanc au démarrage -->
+    <color name="fond_appli">#0F5C4A</color>
+</resources>

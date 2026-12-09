@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Notice d'information aux parents — Protection des données</title>
+<script src="/structure.js" defer></script>
+<script src="/notice-rgpd.js" defer></script>
+<style>
+  @page { size: A4; margin: 10mm 13mm; }
+  @media screen { body { max-width: 190mm; margin: 8mm auto; padding: 0 4mm; } }
+  a { color: inherit; text-decoration: none; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 9pt; color: #1c2b27; line-height: 1.33; margin: 0; }
+  h1 { font-size: 16pt; color: #0F5C4A; margin: 0 0 1mm; }
+  .sous { color: #5b6b66; margin-bottom: 4mm; }
+  h2 { font-size: 11pt; color: #0F5C4A; margin: 3.5mm 0 1.5mm; border-bottom: 1px solid #cfe0da; padding-bottom: .6mm; }
+  p { margin: 0 0 1.8mm; } ul { margin: 0 0 2mm; padding-left: 5mm; } li { margin-bottom: .8mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.4pt; margin: 1mm 0 1.5mm; }
+  th { background: #0F5C4A; color: #fff; text-align: left; padding: 1.3mm 2mm; }
+  td { border-bottom: 1px solid #d6dfdc; padding: 1.2mm 2mm; vertical-align: top; }
+  .encadre { background: #e8f3ef; border-left: 3px solid #0F5C4A; padding: 2.5mm 3.5mm; margin: 2mm 0; }
+  .sign { margin-top: 5mm; display: flex; gap: 10mm; } .sign div { flex: 1; border-top: 1px solid #999; padding-top: 1mm; font-size: 8.5pt; color: #5b6b66; }
+</style>
+</head>
+<body>
+<h1>Notice d'information aux parents</h1>
+<div class="sous">Protection des données personnelles — application « Madrassa » · <span data-structure="nom-complet">l'association qui gère l'école</span> · décembre 2026</div>
+
+<div class="encadre">L'association utilise une application pour gérer la scolarité de la madrassa : inscriptions, appel, évaluations, bulletins et cotisations. Cette notice vous explique quelles informations sont enregistrées, qui peut les voir, combien de temps elles sont gardées et quels sont vos droits.</div>
+
+<h2>Informations enregistrées</h2>
+<ul>
+  <li><b>Votre famille :</b> nom, prénom et lien des responsables, téléphones, adresse postale, e-mail.</li>
+  <li><b>Vos enfants :</b> nom, prénom, date de naissance, classe, présences et retards, évaluations, appréciations, bulletins, personnes autorisées à venir les chercher.</li>
+  <li><b>Santé (facultatif) :</b> allergie, traitement, asthme, handicap, uniquement si c'est utile à la sécurité de l'enfant pendant les cours. Vous pouvez modifier ou effacer cette information à tout moment dans l'application.</li>
+  <li><b>Cotisation :</b> montant dû, paiements reçus (date, montant, mode, numéro de reçu).</li>
+</ul>
+<p><b>Aucune donnée de carte bancaire n'est enregistrée</b> : le paiement en ligne se fait sur le site sécurisé HelloAsso. Aucun IBAN n'est demandé. Pas de publicité, pas de revente de données.</p>
+
+<h2>Qui peut voir quoi</h2>
+<table>
+  <tr><th style="width:26%">Personne</th><th>Ce qu'elle voit</th></tr>
+  <tr><td>Vous</td><td>Uniquement votre famille et vos enfants.</td></tr>
+  <tr><td>Le professeur de votre enfant</td><td>Les élèves de sa classe et, pour pouvoir vous joindre (absence, incident, enfant malade), <b>vos coordonnées : nom, téléphones, adresse et e-mail</b>. Il ne voit pas vos paiements ni les familles des autres classes.</td></tr>
+  <tr><td>La direction pédagogique</td><td>Élèves, présences et évaluations de toutes les classes. Pas les paiements.</td></tr>
+  <tr><td>Secrétariat et administration</td><td>Toutes les fiches et les paiements, pour gérer les inscriptions et les cotisations. Leurs comptes sont protégés par une double authentification.</td></tr>
+</table>
+<p>Ces règles sont appliquées par la base de données elle-même. Les données sont hébergées en France (Paris) et les échanges sont chiffrés.</p>
+
+<h2>Durées de conservation</h2>
+<table>
+  <tr><td style="width:44%">Fiche de l'enfant (présences, notes, santé)</td><td>Pendant sa scolarité, puis effacée automatiquement 3 ans après son départ.</td></tr>
+  <tr><td>Fiche famille et compte de connexion</td><td>Effacés automatiquement après 3 ans sans enfant inscrit ni paiement.</td></tr>
+  <tr><td>Paiements et reçus</td><td>10 ans (obligation comptable). Après 3 ans d'inactivité, téléphones, e-mail et adresse sont effacés ; seul le nom reste sur les reçus.</td></tr>
+  <tr><td>Historique des relances</td><td>3 ans.</td></tr>
+  <tr><td>Demandes d'accès, journal de sécurité, notifications</td><td>1 an.</td></tr>
+</table>
+
+<h2>Prestataires techniques</h2>
+<p>Supabase (base de données, Paris) · Vercel (affichage du site, sans stockage de vos données) · HelloAsso (paiement en ligne) · Google : Gmail pour les e-mails de l'association, Firebase pour les notifications Android.</p>
+
+<h2>Vos droits</h2>
+<p>Vous pouvez consulter, corriger ou faire effacer vos données, et vous opposer à certains usages. Vos coordonnées se modifient directement dans l'application (onglet « Profil »). Pour toute autre demande, y compris la suppression de votre compte : <b><a data-structure-mail="">le secrétariat de l'école</a></b>, réponse sous 30 jours. Vous pouvez aussi saisir la CNIL (www.cnil.fr).</p>
+<p>Politique complète : <b><span id="adresse-politique">/confidentialite.html</span></b></p>
+
+<div class="sign"><div>Nom du responsable légal</div><div>Date et signature (« lu et pris connaissance »)</div></div>
+</body>
+</html>
