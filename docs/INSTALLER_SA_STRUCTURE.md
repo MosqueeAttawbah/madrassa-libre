@@ -33,6 +33,7 @@ Ce guide permet à une madrassa, une école ou une association d'avoir **sa prop
 10. [Les mises à jour automatiques](#10-les-mises-à-jour-automatiques)
 11. [Dépannage](#11-dépannage)
 12. [Licence](#12-licence)
+13. [Annexe : faire toute l'installation avec Claude (assistant IA)](#13-annexe-faire-toute-linstallation-avec-claude)
 
 Tout au long du guide, notez les valeurs demandées dans un document **privé**, par exemple un coffre-fort de mots de passe. Elles sont marquées 📝.
 
@@ -395,3 +396,90 @@ L'application est distribuée sous licence **GNU AGPL v3** (fichier `LICENSE`).
 
 - **Vous pouvez :** l'utiliser, la copier et l'installer librement pour votre structure.
 - **Si vous la modifiez** et la mettez à disposition d'autres personnes, y compris en ligne : vous devez publier votre code modifié sous la même licence, en conservant la mention des auteurs.
+
+---
+
+## 13. Annexe : faire toute l'installation avec Claude
+
+Plutôt que de suivre ce guide à la main, vous pouvez le confier à **Claude**, l'assistant d'Anthropic. Avec **Claude Code** sur l'ordinateur
+et l'extension **Claude in Chrome**, il ouvre lui-même les sites (GitHub, Supabase, Vercel, Firebase, HelloAsso…), fait les réglages,
+lance l'installation, et **remplit le fichier Excel d'import à partir de vos fichiers existants**. Vous restez à côté pour les
+mots de passe, les codes et les validations.
+
+### Ce que ça coûte
+
+- **Abonnement Claude Pro :** 20 $ par mois en paiement mensuel (17 $ par mois en paiement annuel), prix affiché en euros, taxes comprises, au moment de payer. Claude Code est inclus.
+- **Résiliable à tout moment :** sur claude.ai, **Paramètres → Facturation → Annuler**. L'abonnement reste actif jusqu'à la fin du mois payé, puis s'arrête. Pour éviter le mois suivant, annulez au moins 24 h avant la date de renouvellement.
+- **Un mois suffit** pour l'installation : vous pouvez souscrire, installer, puis résilier aussitôt.
+- Les offres gratuites de GitHub, Supabase, Vercel et Firebase restent gratuites.
+
+### Préparer l'ordinateur (une seule fois, 15 minutes)
+
+1. **Créez le compte Claude** sur [claude.ai](https://claude.ai) avec l'adresse e-mail de la structure, puis souscrivez **Pro**.
+2. **Installez Claude Code.**
+   - **Windows :** ouvrez **PowerShell** (menu Démarrer → tapez « PowerShell ») et collez :
+     `irm https://claude.ai/install.ps1 | iex`
+   - **Mac :** ouvrez le **Terminal** et collez :
+     `curl -fsSL https://claude.ai/install.sh | bash`
+   - *Plus simple encore :* l'application **Claude pour ordinateur** ([claude.com/download](https://claude.com/download)) contient Claude Code (onglet **Code**).
+3. **Installez l'extension Claude in Chrome** depuis le Chrome Web Store (cherchez « Claude »), puis connectez-la avec **le même compte** Claude.
+4. **Préparez un dossier** `Installation_Madrassa` sur le bureau, et mettez-y :
+   - vos fichiers actuels : listes d'élèves et de familles (Excel, Word, PDF, photos de cahiers…), paiements déjà reçus, liste des classes et des professeurs ;
+   - votre logo et votre règlement intérieur (PDF) ;
+   - un fichier texte avec : nom de l'école, association, adresse, téléphone, e-mail de contact, barème des cotisations.
+5. **Dans Chrome, connectez-vous** à la boîte e-mail de la structure (Claude ne saisit jamais de mot de passe).
+6. **Lancez Claude dans ce dossier :** dans PowerShell (ou le Terminal), tapez `cd "$HOME\Desktop\Installation_Madrassa"`
+   (Mac : `cd ~/Desktop/Installation_Madrassa`), puis `claude --chrome`. La première fois, tapez `/login` pour vous connecter.
+
+### Le prompt à coller
+
+Copiez tout le bloc ci-dessous dans Claude, en remplaçant ce qui est entre crochets :
+
+```text
+Tu vas installer pour notre structure l'application libre Madrassa, en suivant le guide officiel :
+https://github.com/MosqueeAttawbah/madrassa-libre/blob/main/docs/INSTALLER_SA_STRUCTURE.md
+Lis-le en entier avant de commencer, et suis-le étape par étape, dans l'ordre.
+
+Notre structure : [nom de l'école], association [nom de l'association].
+E-mail de la structure (déjà ouvert dans Chrome) : [adresse e-mail].
+Nom court du site souhaité : [madrassa-mastructure]. Nom de l'application Android : [Madrassa].
+Administrateur de l'application : [prénom, nom, e-mail].
+
+Ce que j'attends :
+1. Dans Chrome, crée et règle les comptes et projets décrits dans le guide : GitHub (copie du dépôt),
+   Supabase (base de données, région Europe), Vercel (site), puis la mise à jour automatique et la première installation.
+   Ensuite les options : e-mails Gmail, paiement en ligne [HelloAsso / PayPal / aucun], notifications Android (Firebase).
+2. À chaque fois qu'il faut un mot de passe, un code reçu par e-mail ou SMS, une double authentification,
+   l'acceptation de conditions ou un paiement, arrête-toi et demande-moi de le faire moi-même.
+   Range chaque clé et chaque secret directement dans le service concerné (Supabase, Vercel, GitHub) ;
+   ne les écris jamais dans un fichier ni dans la conversation. Note seulement leur nom et où ils sont rangés.
+3. Lis tous les fichiers du dossier courant (listes d'élèves, de familles, paiements, classes, professeurs)
+   et reporte ces données dans le modèle d'import :
+   https://github.com/MosqueeAttawbah/madrassa-libre/raw/main/public/modele_import_madrassa.xlsx
+   Respecte exactement ses colonnes. Signale-moi les doublons, les informations manquantes ou douteuses,
+   et attends mon accord avant d'importer.
+4. Dans l'application : remplis Administration → Structure (avec le fichier texte, le logo et le règlement du dossier),
+   le barème des cotisations, crée les classes et les comptes professeurs et secrétariat, puis importe le fichier Excel.
+5. Vérifie que tout fonctionne : connexion administrateur, un appel de test, un compte famille de test.
+   Supprime ensuite les données de test.
+6. Termine par un récapitulatif : adresses du site et de l'application Android, comptes créés,
+   et la liste de ce que je dois encore faire moi-même.
+Réponds-moi en français, avec des phrases simples.
+```
+
+### Ce que vous faites vous-même
+
+Claude s'arrête et vous laisse la main pour :
+- créer les **mots de passe** et saisir les **codes** (e-mail, SMS, double authentification) ;
+- **accepter les conditions** des services et les éventuels paiements (aucun n'est nécessaire avec les offres gratuites) ;
+- **vérifier le fichier Excel** avant l'import : Claude peut se tromper, en particulier sur une écriture manuscrite ou une photo floue ;
+- valider les étapes qu'il vous présente.
+
+Comptez **2 à 3 heures** en tout, dont l'essentiel sans rien faire.
+
+### Protection des données
+
+- Pendant l'installation, Claude lit les fichiers de vos familles : ces données passent par les serveurs d'Anthropic, le temps du traitement.
+  Dans **claude.ai → Paramètres → Confidentialité**, désactivez l'utilisation de vos conversations pour améliorer les modèles.
+- Mentionnez cet usage dans votre registre des traitements (sous-traitant ponctuel).
+- Une fois l'import fait, vous pouvez supprimer la conversation et le dossier `Installation_Madrassa`.
