@@ -12,6 +12,7 @@ import { BottomSheet } from '../ui/BottomSheet'
 import { Button } from '../ui/Button'
 import { inputClass } from '../ui/Field'
 import { Segmented } from '../ui/Segmented'
+import type { FournisseurEnLigne } from '../../lib/types'
 
 const euros = (c: number) => (c / 100).toFixed(2).replace('.', ',')
 // Formulaire de paiement fixe de l'association (29/10 : secours quand le paiement intégré échoue) : onglet sécurisé sur Android,
@@ -27,9 +28,16 @@ export function OnlinePaymentSheet({ open, onOpenChange, soldeCents, onPay }: {
   open: boolean
   onOpenChange: (o: boolean) => void
   soldeCents: number
-  onPay: (demande: DemandeEcheancier) => Promise<void>
+  onPay: (demande: DemandeEcheancier, fournisseur: FournisseurEnLigne) => Promise<void>
 }) {
-  const lienPaiement = useParametres().data?.lien_paiement
+  const reglages = useParametres().data
+  const lienPaiement = reglages?.lien_paiement
+  // Moyens proposés par l'école (Administration → Structure) ; HelloAsso par défaut si le réglage est absent
+  const fournisseurs: FournisseurEnLigne[] = [
+    ...(reglages?.paiement_helloasso !== false ? ['helloasso' as const] : []), ...(reglages?.paiement_paypal ? ['paypal' as const] : []),
+  ]
+  const [fournisseur, setFournisseur] = useState<FournisseurEnLigne>(fournisseurs[0] ?? 'helloasso')
+  const paypal = fournisseur === 'paypal'
   const [mode, setMode] = useState<ModeMontant>('total')
   const [saisie, setSaisie] = useState(euros(soldeCents))
   const [mois, setMois] = useState(1)
@@ -41,7 +49,8 @@ export function OnlinePaymentSheet({ open, onOpenChange, soldeCents, onPay }: {
   useEffect(() => {
     if (!open) return
     setMode('total'); setSaisie(euros(soldeCents)); setMois(1); setDateSuivante(dateSuivanteParDefaut()); setErreur(null); setBusy(false)
-  }, [open, soldeCents])
+    setFournisseur(fournisseurs[0] ?? 'helloasso')
+  }, [open, soldeCents]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Changer de mode garde un montant cohérent : total ↔ mensualité arrondie à l'euro supérieur
   function changerMode(m: ModeMontant) {
@@ -63,18 +72,23 @@ export function OnlinePaymentSheet({ open, onOpenChange, soldeCents, onPay }: {
 
   async function payer() {
     setBusy(true); setErreur(null)
-    try { await onPay(demande) } catch (e) { setErreur((e as Error).message); setBusy(false) }
+    try { await onPay(paypal ? { ...demande, nb_mois: 1, date_suivante: undefined } : demande, fournisseur) } catch (e) { setErreur((e as Error).message); setBusy(false) }
   }
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title={t('online.title')}
       description={t('online.remainingFree', { amount: formatCents(soldeCents) })}>
       <div className="space-y-4">
-        <Segmented label={t('online.modeLabel')} value={mode} onChange={changerMode} className="w-full" options={[
+        {fournisseurs.length > 1 && (
+          <Segmented label={t('online.provider')} value={fournisseur} onChange={(f) => { setFournisseur(f); if (f === 'paypal') { setMois(1); setMode('total') } }} className="w-full" options={[
+            { value: 'helloasso', label: t('online.providerHelloasso') }, { value: 'paypal', label: t('online.providerPaypal') },
+          ]} />
+        )}
+        {!paypal && <Segmented label={t('online.modeLabel')} value={mode} onChange={changerMode} className="w-full" options={[
           { value: 'total', label: t('online.modeTotal') }, { value: 'mensuel', label: t('online.modeMonthly') },
-        ]} />
+        ]} />}
 
-        <div className="grid grid-cols-[1fr_auto] items-end gap-3">
+        <div className={`grid items-end gap-3 ${paypal ? '' : 'grid-cols-[1fr_auto]'}`}>
           <label className="block text-sm font-medium">{mode === 'total' ? t('online.amount') : t('online.perMonth')}
             <div className="mt-1 flex items-center gap-2">
               <input value={saisie} onChange={(e) => setSaisie(e.target.value)} inputMode="decimal" aria-invalid={!!calcul.erreur}
@@ -82,13 +96,13 @@ export function OnlinePaymentSheet({ open, onOpenChange, soldeCents, onPay }: {
               <span className="text-muted">€</span>
             </div>
           </label>
-          <label className="block text-sm font-medium">{t('online.duration')}
+          {!paypal && <label className="block text-sm font-medium">{t('online.duration')}
             <select value={mois} onChange={(e) => changerMois(Number(e.target.value))} className={`${inputClass} mt-1 w-32`}>
               {Array.from({ length: MAX_MOIS }, (_, i) => i + 1).map((k) => (
                 <option key={k} value={k}>{k === 1 ? t('online.once') : t('online.months', { n: k })}</option>
               ))}
             </select>
-          </label>
+          </label>}
         </div>
 
         {mois > 1 && (
@@ -122,10 +136,10 @@ export function OnlinePaymentSheet({ open, onOpenChange, soldeCents, onPay }: {
         )}
 
         <p className="flex gap-2 rounded-xl bg-surface-2 p-3 text-xs text-muted">
-          <ShieldCheck aria-hidden size={16} className="mt-0.5 shrink-0 text-success" />{t('online.info')}
+          <ShieldCheck aria-hidden size={16} className="mt-0.5 shrink-0 text-success" />{t(paypal ? 'online.paypalInfo' : 'online.info')}
         </p>
         {/* Contribution volontaire proposée par HelloAsso : comment la mettre à 0 € (captures annotées, 29/10) */}
-        <details open className="rounded-xl bg-success-soft p-3 text-sm ring-1 ring-success/30">
+        {!paypal && <details open className="rounded-xl bg-success-soft p-3 text-sm ring-1 ring-success/30">
           <summary className="flex cursor-pointer items-center gap-2 font-semibold">
             <PiggyBank aria-hidden size={18} className="shrink-0 text-success" />{t('online.feesTitle')}
           </summary>
@@ -141,12 +155,12 @@ export function OnlinePaymentSheet({ open, onOpenChange, soldeCents, onPay }: {
             </li>
             <li><p><b>4.</b> {t('online.feesStep4')}</p></li>
           </ol>
-        </details>
+        </details>}
 
         {erreur && <p role="alert" className="text-sm text-danger">{erreur}</p>}
         <Button size="lg" block disabled={!calcul.plan || busy} onClick={() => void payer()}>
           <CreditCard aria-hidden size={18} />
-          {busy ? t('online.redirecting') : calcul.plan
+          {busy ? t(paypal ? 'online.redirectingPaypal' : 'online.redirecting') : calcul.plan
             ? t('online.pay', { amount: mois > 1 ? `${formatCents(calcul.plan.echeances[0]!.montant_cents)} (1/${mois})` : formatCents(calcul.plan.total_cents) })
             : t('online.pay', { amount: '' })}
         </Button>

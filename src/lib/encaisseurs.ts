@@ -19,7 +19,7 @@ export function encaisseurReconnu(nom: string | null | undefined, liste: readonl
 
 /** Paiement à signaler : pas reçu par une personne habilitée (les paiements en ligne HelloAsso ne sont pas concernés). */
 export const paiementASignaler = (p: Payment, liste: readonly string[]) =>
-  liste.length > 0 && !p.annule && p.mode_paiement !== 'HELLOASSO' && !encaisseurReconnu(p.encaisse_par_nom, liste)
+  liste.length > 0 && !p.annule && p.mode_paiement !== 'HELLOASSO' && p.mode_paiement !== 'PAYPAL' && !encaisseurReconnu(p.encaisse_par_nom, liste)
 
 function distance(a: string, b: string) {
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j)

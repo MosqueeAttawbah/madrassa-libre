@@ -1,11 +1,13 @@
-// Fonction Edge « helloasso-checkout » (équivalent de la route /api/payments/helloasso/checkout)
-//   { action: 'creer', family_id, mode: 'total'|'mensuel', montant_cents, nb_mois, date_suivante? }  → { redirectUrl, paiement_id, echeances }
+// Fonction Edge « helloasso-checkout » : paiement en ligne des familles, par HelloAsso OU par PayPal (09/12/2026).
+//   { action: 'creer', family_id, fournisseur?: 'helloasso'|'paypal', mode: 'total'|'mensuel', montant_cents, nb_mois, date_suivante? }
+//       → { redirectUrl, paiement_id, echeances }   (PayPal : paiement en une fois seulement)
 //   { action: 'verifier', paiement_id }                            → { statut }  (au retour de HelloAsso, sans attendre le webhook)
 // Sécurité : montant libre (29/10, plus de plafond) ; échéancier recalculé ICI (jamais celui du client) ;
 // une famille ne peut payer que pour elle-même. Aucune donnée bancaire ne transite par nos serveurs.
 import { appelant, cors, env, json, serviceClient } from '../_shared/commun.ts'
 import { calculerEcheancier } from '../_shared/echeancier.ts'
 import { creerIntention, verifierEtEnregistrer } from '../_shared/helloasso.ts'
+import { creerCommande, verifierEtCapturer } from '../_shared/paypal.ts'
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
@@ -22,7 +24,9 @@ Deno.serve(async (req) => {
       const { data: p } = await db.from('paiements_en_ligne').select('*').eq('id', body.paiement_id).maybeSingle()
       const autorise = p && (['admin', 'secretariat'].includes(moi.role) || p.family_id === moi.family_id)
       if (!autorise) return json({ error: 'Paiement introuvable' }, 404)
-      if (p.statut === 'PAYE' || !p.checkout_intent_id) return json({ statut: p.statut })
+      if (p.statut === 'PAYE') return json({ statut: p.statut })
+      if (p.fournisseur === 'PAYPAL') return json({ statut: p.paypal_order_id ? await verifierEtCapturer(db, p) : p.statut })
+      if (!p.checkout_intent_id) return json({ statut: p.statut })
       return json({ statut: await verifierEtEnregistrer(db, p.checkout_intent_id, p.order_id) })
     }
 
@@ -30,6 +34,14 @@ Deno.serve(async (req) => {
     const familyId = String(body.family_id ?? '')
     if (moi.role === 'famille' && familyId !== moi.family_id) return json({ error: 'Accès refusé' }, 403)
     if (!['famille', 'admin', 'secretariat'].includes(moi.role)) return json({ error: 'Accès refusé' }, 403)
+
+    // Moyens de paiement proposés : choisis par l'administrateur (Administration → Structure)
+    const paypal = body.fournisseur === 'paypal'
+    const { data: reglages } = await db.from('parametres').select('paiement_helloasso, paiement_paypal, nom_etablissement').eq('id', 1).maybeSingle()
+    if (paypal ? !reglages?.paiement_paypal : reglages?.paiement_helloasso === false) {
+      return json({ error: `Le paiement ${paypal ? 'PayPal' : 'HelloAsso'} n'est pas activé par l'école.` }, 400)
+    }
+    if (paypal && Number(body.nb_mois ?? 1) > 1) return json({ error: 'Avec PayPal, le paiement se fait en une fois.' }, 400)
 
     const { data: solde } = await db.from('family_balance').select('*').eq('family_id', familyId).maybeSingle()
     if (!solde) return json({ error: 'Famille introuvable' }, 404)
@@ -45,11 +57,22 @@ Deno.serve(async (req) => {
 
     const { data: ligne, error: e1 } = await db.from('paiements_en_ligne').insert({
       family_id: familyId, annee_scolaire: solde.annee_scolaire, montant_cents: montant, nb_echeances: nb, echeances, cree_par: moi.real_id,
+      fournisseur: paypal ? 'PAYPAL' : 'HELLOASSO',
     }).select().single()
     if (e1) throw new Error(e1.message)
     ligneId = ligne.id
 
     const app = env('APP_URL').replace(/\/$/, '')
+    if (paypal) {
+      const commande = await creerCommande({
+        paiementId: ligne.id, montantCents: montant, marque: reglages?.nom_etablissement ?? 'Madrassa',
+        libelle: `Cotisation ${solde.annee_scolaire} - Famille ${solde.nom_famille}`,
+        retour: `${app}/tuition?paiement=retour&id=${ligne.id}`,
+        annulation: `${app}/tuition?paiement=annule&id=${ligne.id}`,
+      })
+      await db.from('paiements_en_ligne').update({ paypal_order_id: commande.id }).eq('id', ligne.id)
+      return json({ redirectUrl: commande.redirectUrl, paiement_id: ligne.id, echeances })
+    }
     const emailReel = solde.email_principal && !String(solde.email_principal).endsWith('.invalid') ? solde.email_principal : null
     const intention = await creerIntention(db, {
       montantCents: montant, echeances,

@@ -3,6 +3,7 @@ import type {
   AccountInput, AccountResult, AttendanceRecord, BaremeRow, ChangeRequestInput, ClassCard, Classe, ClasseInput, Creneau, Direction, Ecart, EleveTrouve, EvaluationInput, FamilleLite, Family, FamilyBalance, FamilyInput, Grade, GradeEntryInput, ImportPayload, ImportResult, InscriptionResultat, MotifEcart, NouvelEleve, OnlinePayment, OverviewStats, Parametres, Passage, Payment, PaymentInput, PendingChange, ProfEquipe, ProfileRow, ReminderHistory, ReminderRequest, ReminderResult, RollCallInput, RollCallResult, RosterEntry, Student, StudentAdmin, StudentInput, StudentLite, VirementAttendu, Groupe, PeriodeVacances, PaiementLibre, DemandeAcces, DemandeAccesInput, CompteFamille, VirementInput, VirementPermanent, Whoami, PaymentUpdate, HistoriquePaiement, SuppressionEnCours, DemandeSuppressionVue, CampagneInscription, DemandeInscription, FamillePourInscription, NoticeStatut,
   Bulletin, Incident, IncidentInput, InfoManquante, Periode, StatutProf,
   AbsenceInput, AbsenceProf, CompteurPermanence, ContactProf, EdtLigne, Permanence, RolePermanence,
+  FournisseurEnLigne,
 } from '../types'
 import type { DemandeEcheancier } from '../echeancier'
 
@@ -79,6 +80,8 @@ export interface Api {
   createPayment(input: PaymentInput): Promise<Payment>
   /** Modification directe (admin / secrétariat), motif obligatoire, conservée dans l'historique. */
   updatePayment(paymentId: string, input: PaymentUpdate, motif: string): Promise<void>
+  /** Paiement en ligne (HelloAsso, PayPal) contrôlé par l'administrateur ou le secrétariat. */
+  validateOnlinePayment(paymentId: string): Promise<void>
   /** Envoie un lien de validation à chaque membre du secrétariat ; supprimé après 2 validations. Renvoie les destinataires. */
   requestPaymentDeletion(paymentId: string, motif: string): Promise<string[]>
   abandonPaymentDeletion(demandeId: string): Promise<void>
@@ -168,7 +171,7 @@ export interface Api {
   listReminderHistory(): Promise<ReminderHistory[]>
 
   // Paiement en ligne HelloAsso
-  startOnlinePayment(familyId: string, demande: DemandeEcheancier): Promise<{ redirectUrl: string; paiement_id: string }>
+  startOnlinePayment(familyId: string, demande: DemandeEcheancier, fournisseur?: FournisseurEnLigne): Promise<{ redirectUrl: string; paiement_id: string }>
   verifyOnlinePayment(paiementId: string): Promise<OnlinePayment['statut']>
   listOnlinePayments(familyId: string): Promise<OnlinePayment[]>
 

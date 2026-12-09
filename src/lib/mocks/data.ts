@@ -182,6 +182,15 @@ families.forEach((f, i) => {
     })
   }
 })
+// Démo : deux paiements en ligne arrivés automatiquement, en attente de validation par le secrétariat
+families.filter((f, i) => montantDu(f.id) && i % 4 === 2).slice(0, 2).forEach((f, k) => {
+  payments.push({
+    id: uid('p'), family_id: f.id, annee_scolaire: ANNEE, date_paiement: subDays(today, k).toISOString(), montant_cents: 5000,
+    mode_paiement: k === 0 ? 'PAYPAL' : 'HELLOASSO', numero_cheque: null, encaisse_par_nom: k === 0 ? 'PayPal (paiement en ligne)' : 'HelloAsso (paiement en ligne)',
+    reference_recu: `R2026-${String(++recu).padStart(5, '0')}`, commentaire: k === 0 ? 'Commande PayPal n° 5O190127TN364715T' : 'Commande HelloAsso n° 41872',
+    annule: false, annule_motif: null, a_valider: true,
+  })
+})
 export const nextReceipt = () => `R2026-${String(++recu).padStart(5, '0')}`
 
 const auteur = (id: string) => {

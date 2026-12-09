@@ -56,7 +56,7 @@ let echecs = 0
 // Par défaut la session a validé la double authentification (aal2) ; asAal1 simule le mot de passe seul.
 async function as(uid, sql, params, aal = 'aal2') {
   await db.exec(`set role authenticated; select set_config('request.jwt.sub', '${uid}', false); select set_config('request.jwt.claims', '{"aal":"${aal}"}', false);`)
-  try { return await db.query(sql, params) } finally { await db.exec('reset role') }
+  try { return await db.query(sql, params) } finally { await db.exec(`reset role; select set_config('request.jwt.sub', '', false)`) }
 }
 async function ok(nom, fn) {
   try { const r = await fn(); if (r === false) throw new Error('assertion fausse'); console.log('  ✓', nom) }
@@ -827,7 +827,7 @@ await refuse('une famille ne lit pas le professeur principal', async () => {
 })
 const anonyme = async (sql, params) => {
   await db.exec(`set role anon; select set_config('request.jwt.sub', '', false);`)
-  try { return await db.query(sql, params) } finally { await db.exec('reset role') }
+  try { return await db.query(sql, params) } finally { await db.exec(`reset role; select set_config('request.jwt.sub', '', false)`) }
 }
 const demandeAcces = { nom: 'Diallo', prenom: 'Aminata', lien: 'MERE', nb_enfants: 2, email: 'Aminata@Exemple.fr', telephone: '06 12 34 56 78' }
 await ok('sans compte, une maman demande l\'accès ; secrétariat et administrateur prévenus', async () => {
@@ -1405,6 +1405,55 @@ console.log('\nRéinscriptions et nouvelles inscriptions (migration 43)')
     return false
   })
   await refuse('installer_premier_admin interdit aux comptes connectés', () => as(U.admin, `select installer_premier_admin('x@exemple.org')`))
+}
+console.log('\nPayPal et validation des paiements en ligne (migration 48)')
+{
+  const PL = '40000000-0000-0000-0000-0000000000f1'
+  await db.query(`insert into paiements_en_ligne (id, family_id, annee_scolaire, montant_cents, fournisseur, paypal_order_id) values ('${PL}', '${F.A}', '2026-2027', 3000, 'PAYPAL', 'ORDRE-1')`)
+  await refuse('PayPal : montant différent refusé', () => db.query(`select enregistrer_paiement_paypal('${PL}', 'ORDRE-1', 'CAPT-1', 2999, now())`))
+  await refuse('PayPal : commande d\'un autre paiement refusée', () => db.query(`select enregistrer_paiement_paypal('${PL}', 'ORDRE-X', 'CAPT-1', 3000, now())`))
+  await ok('PayPal : paiement enregistré, à valider, reçu généré', async () => {
+    await db.query(`select enregistrer_paiement_paypal('${PL}', 'ORDRE-1', 'CAPT-1', 3000, now())`)
+    const p = (await db.query(`select * from payments where paypal_capture_id = 'CAPT-1'`)).rows
+    const e = (await db.query(`select statut from paiements_en_ligne where id = '${PL}'`)).rows[0]
+    return p.length === 1 && p[0].mode_paiement === 'PAYPAL' && p[0].a_valider === true && /^R2026-/.test(p[0].reference_recu) && e.statut === 'PAYE'
+  })
+  await ok('PayPal : capture rejouée → un seul paiement (idempotence)', async () => {
+    await db.query(`select enregistrer_paiement_paypal('${PL}', 'ORDRE-1', 'CAPT-1', 3000, now())`)
+    return n(await db.query(`select * from payments where paypal_capture_id = 'CAPT-1'`)) === 1
+  })
+  await refuse('PayPal : une famille ne peut pas déclarer un paiement', () => as(U.famA, `select enregistrer_paiement_paypal('${PL}', 'ORDRE-1', 'CAPT-2', 3000, now())`))
+  await refuse('PayPal : le secrétariat ne peut pas saisir un paiement en mode PAYPAL', () =>
+    as(U.sec, `insert into payments (family_id, annee_scolaire, montant, mode_paiement, encaisse_par_nom) values ('${F.A}','2026-2027',10,'PAYPAL','x')`))
+  await ok('HelloAsso (confirmation automatique) : aussi à valider', async () =>
+    (await db.query(`select a_valider from payments where helloasso_payment_id = 555001`)).rows[0].a_valider === true)
+  await ok('HelloAsso lien fixe rattaché par le secrétariat : déjà validé', async () =>
+    (await db.query(`select a_valider, valide_par from payments where commentaire like 'HelloAsso (lien fixe)%' limit 1`)).rows.every((r) => r.a_valider === false && r.valide_par !== null))
+  await ok('paiement en espèces : jamais « à valider »', async () =>
+    n(await db.query(`select 1 from payments where a_valider and mode_paiement::text not in ('HELLOASSO', 'PAYPAL')`)) === 0)
+  const pid = (await db.query(`select id from payments where paypal_capture_id = 'CAPT-1'`)).rows[0].id
+  await refuse('validation interdite à une famille', () => as(U.famA, `select valider_paiement_en_ligne('${pid}')`))
+  await refuse('validation interdite à un professeur', () => as(U.prof, `select valider_paiement_en_ligne('${pid}')`))
+  await refuse('validation par UPDATE direct impossible', async () => {
+    const r = await as(U.sec, `update payments set a_valider = false where id = '${pid}'`)
+    if (r.affectedRows === 0) throw new Error('sans effet')
+  })
+  await ok('le secrétariat valide : nom et date enregistrés, journal', async () => {
+    await as(U.sec, `select valider_paiement_en_ligne('${pid}')`)
+    const p = (await db.query(`select * from payments where id = '${pid}'`)).rows[0]
+    const j = n(await db.query(`select * from audit_log where action = 'PAIEMENT_EN_LIGNE_VALIDE' and cible_id = '${pid}'`))
+    return p.a_valider === false && p.valide_par === U.sec && p.valide_par_nom === 'Sec' && p.valide_le !== null && j === 1
+  })
+  await refuse('paiement PayPal : montant non modifiable', async () => {
+    await db.query(`select set_config('madrassa.paiement_op', 'modif', false)`)
+    try { await db.query(`update payments set montant = 1 where id = '${pid}'`) } finally { await db.query(`select set_config('madrassa.paiement_op', '', false)`) }
+  })
+  await ok('réglages : PayPal activable, HelloAsso désactivable par l\'admin', async () => {
+    await as(U.admin, `select modifier_structure('{"paiement_paypal": true, "paiement_helloasso": false}'::jsonb)`)
+    const r = (await db.query(`select paiement_paypal, paiement_helloasso from parametres`)).rows[0]
+    return r.paiement_paypal === true && r.paiement_helloasso === false
+  })
+  await refuse('réglages paiement interdits au secrétariat', () => as(U.sec, `select modifier_structure('{"paiement_paypal": false}'::jsonb)`))
 }
 console.log(echecs ? `\n${echecs} ÉCHEC(S)` : '\nTous les tests passent.')
 process.exit(echecs ? 1 : 0)

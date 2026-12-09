@@ -22,7 +22,7 @@ export const toPayment = (r: Record<string, unknown>): Payment => {
 
 const enCents = <T extends { montant: unknown }>({ montant, ...r }: T) => ({ ...r, montant_cents: toCents(montant as number) })
 
-export const paymentsApi: Pick<Api, 'listPayments' | 'createPayment' | 'updatePayment' | 'requestPaymentDeletion' | 'abandonPaymentDeletion'
+export const paymentsApi: Pick<Api, 'listPayments' | 'createPayment' | 'updatePayment' | 'validateOnlinePayment' | 'requestPaymentDeletion' | 'abandonPaymentDeletion'
   | 'listPendingDeletions' | 'listPaymentHistory' | 'viewDeletionRequest' | 'decideDeletionRequest'
   | 'listVirements' | 'saveVirement' | 'stopVirement' | 'listVirementsAttendus' | 'validerVirement'> = {
   async listPayments({ familyId, annee, limit }) {
@@ -41,6 +41,10 @@ export const paymentsApi: Pick<Api, 'listPayments' | 'createPayment' | 'updatePa
     await unwrap(supabase.rpc('modifier_paiement', { p_id: paymentId, p_family: v.family_id, p_date: v.date_paiement,
       p_montant: v.montant_cents / 100, p_mode: v.mode_paiement, p_numero_cheque: v.numero_cheque ?? '',
       p_encaisse_par_nom: v.encaisse_par_nom, p_commentaire: v.commentaire ?? '', p_motif: motif }))
+  },
+
+  async validateOnlinePayment(paymentId) {
+    await unwrap(supabase.rpc('valider_paiement_en_ligne', { p_payment: paymentId }))
   },
 
   async requestPaymentDeletion(paymentId, motif) {

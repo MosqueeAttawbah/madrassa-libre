@@ -4,7 +4,10 @@
  */
 export type Role = 'admin' | 'secretariat' | 'professeur' | 'famille'
 export type StatutPresence = 'PRESENT' | 'ABSENT_JUSTIFIE' | 'ABSENT_NON_JUSTIFIE' | 'RETARD'
-export type ModePaiement = 'ESPECES' | 'CHEQUE' | 'VIREMENT' | 'CB' | 'HELLOASSO'
+export type ModePaiement = 'ESPECES' | 'CHEQUE' | 'VIREMENT' | 'CB' | 'HELLOASSO' | 'PAYPAL'
+/** Paiement en ligne : HelloAsso ou PayPal (migration 48). */
+export type FournisseurEnLigne = 'helloasso' | 'paypal'
+export const estEnLigne = (m: ModePaiement) => m === 'HELLOASSO' || m === 'PAYPAL'
 export type LienParente = 'PERE' | 'MERE' | 'TUTEUR' | 'AUTRE'
 /** Statut affiché d'un professeur : mêmes droits pour les trois. */
 export type StatutProf = 'PROFESSEUR' | 'USTADHA' | 'STAGIAIRE'
@@ -50,11 +53,14 @@ export interface Parametres {
   reglement_images?: string[]
   encaisseurs?: string[]
   partager_suggestions?: boolean
+  // Moyens de paiement en ligne proposés aux familles (migration 48)
+  paiement_helloasso?: boolean
+  paiement_paypal?: boolean
 }
 
 /** Champs modifiables par l'administrateur (modifier_structure). */
 export type ReglagesStructure = Partial<Pick<Parametres, 'nom_etablissement' | 'nom_association' | 'adresse' | 'telephone_contact' | 'email_contact'
-  | 'iban' | 'lien_paiement' | 'logo_url' | 'logo2_url' | 'reglement_pdf_url' | 'reglement_images' | 'encaisseurs' | 'partager_suggestions'>>
+  | 'iban' | 'lien_paiement' | 'logo_url' | 'logo2_url' | 'reglement_pdf_url' | 'reglement_images' | 'encaisseurs' | 'partager_suggestions' | 'paiement_helloasso' | 'paiement_paypal'>>
 
 export interface Family {
   id: string
@@ -240,6 +246,10 @@ export interface Payment {
   annule: boolean
   annule_motif: string | null
   annule_le?: string | null
+  /** Paiement en ligne arrivé automatiquement, en attente de contrôle par l'administrateur ou le secrétariat. */
+  a_valider?: boolean
+  valide_par_nom?: string | null
+  valide_le?: string | null
 }
 
 /** Modification d'un paiement (admin / secrétariat) : motif obligatoire, tracée dans l'historique. */

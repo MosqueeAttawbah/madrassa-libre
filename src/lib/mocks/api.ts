@@ -129,7 +129,7 @@ export const mockApi: Api = {
   },
   updateStructure: () => Promise.reject(new ApiError('validation', 'Non disponible en mode démo.')),
   uploadStructureFile: () => Promise.reject(new ApiError('validation', 'Non disponible en mode démo.')),
-  getParametres: () => latence({ nom_etablissement: db.ETABLISSEMENT, annee_courante: db.ANNEE, telephone_contact: '01 23 45 67 89', email_contact: 'contact@demo.fr' }, 60),
+  getParametres: () => latence({ nom_etablissement: db.ETABLISSEMENT, annee_courante: db.ANNEE, telephone_contact: '01 23 45 67 89', email_contact: 'contact@demo.fr', paiement_helloasso: true, paiement_paypal: true }, 60),
 
   getTeacherClasses(teacherId, annee, today) {
     return latence(db.classes.filter((c) => c.annee_scolaire === annee && (!teacherId || c.teacher_id === teacherId)).map((c) => ({
@@ -448,6 +448,14 @@ export const mockApi: Api = {
     db.virementsRecus.push({ virement_id: id, echeance, statut: recu ? 'RECU' : 'NON_RECU' })
     return latence({ reference })
   },
+  async validateOnlinePayment(id) {
+    assertWrite('secretariat', 'admin')
+    const p = db.payments.find((x) => x.id === id)
+    if (!p || p.annule) throw new ApiError('validation', 'Paiement introuvable.')
+    const me = effective()!
+    Object.assign(p, { a_valider: false, valide_par_nom: `${me.prenom ?? ''} ${me.nom}`.trim(), valide_le: new Date().toISOString() })
+    return latence(undefined)
+  },
   async updatePayment(id, v, motif) {
     assertWrite('secretariat', 'admin')
     if (!motif.trim()) throw new ApiError('validation', 'Motif de la modification obligatoire.')
@@ -713,7 +721,7 @@ export const mockApi: Api = {
   listReminderHistory: () => latence(relancesHistorique),
 
   // Paiement en ligne : simulé (paiement immédiatement confirmé, sans redirection vers HelloAsso)
-  async startOnlinePayment(familyId, demande) {
+  async startOnlinePayment(familyId, demande, fournisseur = 'helloasso') {
     assertWrite()
     const f = visibleFamilies().find((x) => x.id === familyId)
     if (!f) throw new ApiError('forbidden', 'Accès refusé')
@@ -724,8 +732,9 @@ export const mockApi: Api = {
     // Démo : seule la 1re échéance est « prélevée » immédiatement ; les suivantes le seraient automatiquement par HelloAsso
     const echeances = plan.echeances
     const p = { id: db.newId('p'), family_id: familyId, annee_scolaire: db.ANNEE, date_paiement: new Date().toISOString(), montant_cents: echeances[0]!.montant_cents,
-      mode_paiement: 'HELLOASSO' as const, numero_cheque: null, encaisse_par_nom: 'HelloAsso (paiement en ligne)', reference_recu: db.nextReceipt(),
-      commentaire: nbEcheances > 1 ? `Échéance 1/${nbEcheances} (démo)` : 'Paiement simulé (démo)', annule: false, annule_motif: null }
+      mode_paiement: fournisseur === 'paypal' ? 'PAYPAL' as const : 'HELLOASSO' as const, numero_cheque: null,
+      encaisse_par_nom: fournisseur === 'paypal' ? 'PayPal (paiement en ligne)' : 'HelloAsso (paiement en ligne)', reference_recu: db.nextReceipt(),
+      commentaire: nbEcheances > 1 ? `Échéance 1/${nbEcheances} (démo)` : 'Paiement simulé (démo)', annule: false, annule_motif: null, a_valider: true }
     db.payments.push(p)
     paiementsEnLigne.unshift({ id, family_id: familyId, montant_cents: montantCents, statut: nbEcheances > 1 ? 'EN_COURS' : 'PAYE',
       cree_le: new Date().toISOString(), payment_id: p.id, nb_echeances: nbEcheances, echeances })

@@ -25,7 +25,7 @@ import { formatCents, formatDate, formatDayShort } from '../../lib/format'
 import { genreClass } from '../../lib/genre'
 import { t } from '../../lib/i18n'
 import { useChildren, useChildrenAttendance, useChildrenGrades, useMyBalance, useMyFamily, useMyPayments } from '../../lib/hooks/family'
-import { useSession } from '../../lib/hooks/session'
+import { useParametres, useSession } from '../../lib/hooks/session'
 import { useCreateChangeRequest, useMyRequests, useSetImportantInfo } from '../../lib/hooks/teacher'
 import type { AttendanceRecord, Grade, Student } from '../../lib/types'
 
@@ -189,6 +189,7 @@ export function FamilyTuitionPage() {
   const balance = useMyBalance()
   const payments = useMyPayments()
   const enLigne = useOnlinePayment()
+  const parametres = useParametres()
   const [payer, setPayer] = useState(false)
   const solde = balance.data?.solde_cents ?? 0
   const MESSAGES = { verification: ['info', 'online.checking'], paye: ['success', 'online.paid'], echeancier: ['success', 'online.firstTermPaid'], attente: ['info', 'online.pending'],
@@ -206,11 +207,11 @@ export function FamilyTuitionPage() {
             {t(MESSAGES[enLigne.etat][1])}
           </div>
         )}
-        {solde > 0 && !me.impersonating && (
+        {solde > 0 && !me.impersonating && (parametres.data?.paiement_helloasso !== false || parametres.data?.paiement_paypal) && (
           <Button size="lg" block onClick={() => setPayer(true)}><CreditCard aria-hidden size={20} />{t('online.cta')}</Button>
         )}
         <OnlinePaymentSheet open={payer} onOpenChange={setPayer} soldeCents={solde}
-          onPay={async (d) => { await enLigne.payer(d); setPayer(false) }} />
+          onPay={async (d, f) => { await enLigne.payer(d, f); setPayer(false) }} />
         <h2 className="pt-2 text-sm font-semibold text-muted">{t('tuition.history')}</h2>
         <Async {...payments} onRetry={() => void payments.mutate()} skeleton={<ListSkeleton rows={3} />}
           isEmpty={(d) => d.filter((p) => !p.annule).length === 0} empty={<EmptyState icon={ReceiptText} title={t('tuition.noPayment')} />}>
@@ -222,6 +223,7 @@ export function FamilyTuitionPage() {
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{formatDate(p.date_paiement)} · {t(`payments.methods.${p.mode_paiement}`)}</div>
                     <div className="font-mono text-xs text-muted">{t('tuition.receipt', { ref: p.reference_recu })}</div>
+                    {p.a_valider && <div className="text-xs text-warning">{t('online.validating')}</div>}
                   </div>
                   <span className="font-semibold tabular-nums">{formatCents(p.montant_cents)}</span>
                 </li>

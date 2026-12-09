@@ -1,6 +1,6 @@
 import { NoticeBadge } from '../../components/shared/NoticeRgpd'
 import { useNotice } from '../../lib/hooks/inscriptions'
-import { Banknote, Download, FileText, Pencil, Plus, Search, Users } from 'lucide-react'
+import { Banknote, BadgeCheck, Download, FileText, Pencil, Plus, Search, Users } from 'lucide-react'
 import { sansCotisation } from '../../lib/exemption'
 import { doublonsEleves, paiementASignaler, useEncaisseurs } from '../../lib/encaisseurs'
 import { useMemo, useState } from 'react'
@@ -32,7 +32,7 @@ import { genreClass } from '../../lib/genre'
 import { t } from '../../lib/i18n'
 import { haptic } from '../../lib/native/haptics'
 import {
-  usePendingDeletions, useCreatePayment, useFamily, useFamilyBalances, usePayments, useStudentsLite, useVirementActions,
+  usePendingDeletions, useCreatePayment, useValidateOnlinePayment, useFamily, useFamilyBalances, usePayments, useStudentsLite, useVirementActions,
 } from '../../lib/hooks/finance'
 import { useParametres, useSession } from '../../lib/hooks/session'
 import { enfantsParFamille, familleCorrespond } from '../../lib/search'
@@ -54,6 +54,10 @@ export function PaymentsPage() {
   const tous = usePayments()
   const encaisseurs = useEncaisseurs()
   const aSignaler = (tous.data ?? []).filter((x) => paiementASignaler(x, encaisseurs))
+  // Paiements en ligne (HelloAsso, PayPal) arrivés automatiquement : contrôlés puis validés par l'admin ou le secrétariat
+  const aValider = (tous.data ?? []).filter((x) => x.a_valider && !x.annule)
+  const valider = useValidateOnlinePayment()
+  const [validation, setValidation] = useState<string | null>(null)
   const create = useCreatePayment()
   const virements = useVirementActions()
   const suppressions = usePendingDeletions()
@@ -76,6 +80,30 @@ export function PaymentsPage() {
               </ul>
             </DataAlert>
           </div>
+        )}
+        {aValider.length > 0 && (
+          <Card className="space-y-2 ring-1 ring-warning lg:col-span-2">
+            <h2 className="flex items-center gap-2 font-semibold"><BadgeCheck aria-hidden size={18} className="text-warning" />
+              {aValider.length} paiement{aValider.length > 1 ? 's' : ''} en ligne à valider</h2>
+            <p className="text-sm text-muted">Arrivés automatiquement (HelloAsso, PayPal) et déjà comptés dans le solde des familles.
+              Vérifiez-les sur le compte HelloAsso ou PayPal de l'association, puis validez. En cas d'erreur, ouvrez le reçu pour le supprimer.</p>
+            <ul className="divide-y divide-line">
+              {aValider.map((x) => (
+                <li key={x.id} className="flex flex-wrap items-center gap-3 py-2">
+                  <button className="min-w-0 flex-1 text-start" onClick={() => setRecu(x)}>
+                    <span className="font-medium">{nomFamille(x.family_id)}</span> — <span className="font-semibold tabular-nums">{formatCents(x.montant_cents)}</span>
+                    <span className="block text-xs text-muted">{t(`payments.methods.${x.mode_paiement}`)} · {new Date(x.date_paiement).toLocaleDateString('fr-FR')} · {x.reference_recu}{x.commentaire && ` · ${x.commentaire}`}</span>
+                  </button>
+                  <Button size="sm" disabled={me.impersonating || validation === x.id} onClick={async () => {
+                    setValidation(x.id)
+                    try { await valider(x.id); haptic.success(); toast.show(`Paiement de ${formatCents(x.montant_cents)} validé.`) }
+                    catch (e) { toast.show((e as Error).message, { tone: 'error' }) }
+                    finally { setValidation(null) }
+                  }}><BadgeCheck aria-hidden size={16} />Valider</Button>
+                </li>
+              ))}
+            </ul>
+          </Card>
         )}
         <Card>
           <Async data={balances.data} error={balances.error} isLoading={balances.isLoading} onRetry={() => void balances.mutate()}

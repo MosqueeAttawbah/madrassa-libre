@@ -28,6 +28,15 @@ export function usePayments(familyId?: string | null, limit?: number) {
 const isKey = (name: string) => (k: unknown) => Array.isArray(k) && k[0] === name
 
 /** Encaissement : le solde de la famille est mis à jour IMMÉDIATEMENT dans le cache (critère d'acceptation). */
+/** Validation d'un paiement en ligne (HelloAsso, PayPal) par l'administrateur ou le secrétariat. */
+export function useValidateOnlinePayment() {
+  const { mutate } = useSWRConfig()
+  return async (paymentId: string) => {
+    await api.validateOnlinePayment(paymentId)
+    await mutate(isKey('payments'))
+  }
+}
+
 export function useCreatePayment() {
   const { mutate } = useSWRConfig()
   const scope = useScope()

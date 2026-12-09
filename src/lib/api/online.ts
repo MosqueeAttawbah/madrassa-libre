@@ -21,8 +21,8 @@ export const onlineApi: Pick<Api, 'sendReminders' | 'listReminderHistory' | 'sta
   async listReminderHistory() {
     return (await unwrap(supabase.from('relances').select('family_id, canal, statut, envoye_le').order('envoye_le', { ascending: false }).limit(1000))) as ReminderHistory[]
   },
-  startOnlinePayment(familyId, demande) {
-    return invoke('helloasso-checkout', { action: 'creer', family_id: familyId, ...demande })
+  startOnlinePayment(familyId, demande, fournisseur = 'helloasso') {
+    return invoke('helloasso-checkout', { action: 'creer', family_id: familyId, fournisseur, ...demande })
   },
   async verifyOnlinePayment(paiementId) {
     return (await invoke<{ statut: OnlinePayment['statut'] }>('helloasso-checkout', { action: 'verifier', paiement_id: paiementId })).statut

@@ -33,7 +33,7 @@ export function PaymentsTable({ payments, familyName, onReceipt, enSuppression }
               <td className="py-2 ps-4">{formatDate(p.date_paiement)}</td>
               {familyName && <td className="font-medium">{familyName(p.family_id)}</td>}
               <td className="font-mono text-xs">{p.reference_recu}</td>
-              <td>{t(`payments.methods.${p.mode_paiement}`)}{p.numero_cheque && ` n° ${p.numero_cheque}`}{p.mode_paiement === 'HELLOASSO' && <Badge tone="info" className="ms-1.5">{t('online.badge')}</Badge>}</td>
+              <td>{t(`payments.methods.${p.mode_paiement}`)}{p.numero_cheque && ` n° ${p.numero_cheque}`}{(p.mode_paiement === 'HELLOASSO' || p.mode_paiement === 'PAYPAL') && <Badge tone="info" className="ms-1.5">{t('online.badge')}</Badge>}{p.a_valider && !p.annule && <Badge tone="warning" className="ms-1.5">{t('online.toValidate')}</Badge>}</td>
               <td>{p.encaisse_par_nom}</td>
               <td className="pe-4 text-end font-semibold tabular-nums">{formatCents(p.montant_cents)}</td>
               <td className="pe-2 text-end whitespace-nowrap">
@@ -55,6 +55,7 @@ export function PaymentsTable({ payments, familyName, onReceipt, enSuppression }
                 <div className="break-words font-medium">{familyName ? familyName(p.family_id) : formatDate(p.date_paiement)}</div>
                 <div className="break-words text-xs text-muted">{familyName && `${formatDate(p.date_paiement)} · `}{t(`payments.methods.${p.mode_paiement}`)} · {p.reference_recu}</div>
                 {enSuppression?.has(p.id) && <Badge tone="warning">Suppression en attente</Badge>}
+                {p.a_valider && !p.annule && <Badge tone="warning">{t('online.toValidate')}</Badge>}
               </div>
               <span className="font-semibold tabular-nums">{formatCents(p.montant_cents)}</span>
             </button>

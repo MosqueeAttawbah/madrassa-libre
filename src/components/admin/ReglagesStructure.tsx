@@ -83,6 +83,19 @@ export function ReglagesStructure() {
           onChange={(e) => setV({ ...v, partager_suggestions: e.target.checked })} />
         <span>Transmettre les suggestions (bugs, améliorations) aux auteurs de l'application, <b>sans le nom de la personne</b>, pour qu'elles profitent à toutes les écoles.</span>
       </label>
+      <fieldset className="space-y-2 rounded-xl p-3 ring-1 ring-line">
+        <legend className="px-1 text-sm font-medium">Paiement en ligne proposé aux familles</legend>
+        {([['paiement_helloasso', 'HelloAsso (carte bancaire, en une ou plusieurs fois)', p.paiement_helloasso !== false],
+           ['paiement_paypal', 'PayPal (compte PayPal ou carte, en une fois)', !!p.paiement_paypal]] as const).map(([cle, label, actuel]) => (
+          <label key={cle} className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-primary" checked={cle in v ? !!v[cle] : actuel}
+              onChange={(e) => setV({ ...v, [cle]: e.target.checked })} />
+            <span>{label}</span>
+          </label>
+        ))}
+        <p className="text-xs text-muted">Les clés se règlent une fois dans Supabase (voir le guide d'installation). Les paiements arrivent tout seuls dans l'appli ;
+          l'administrateur ou le secrétariat les valide ensuite. L'école ne voit ni ne manipule aucune donnée bancaire.</p>
+      </fieldset>
       <Button block disabled={!modifie || !!busy || !(valeur('nom_etablissement') ?? '').trim()}
         onClick={() => void enregistrer({ ...v, ...(v.encaisseurs ? { encaisseurs: v.encaisseurs.map((x) => x.trim()).filter(Boolean) } : {}) })}>Enregistrer</Button>
 

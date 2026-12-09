@@ -104,7 +104,7 @@ function FormModif({ payment, families, onCancel, onSubmit }: {
   payment: Payment; families?: FamilyBalance[]; onCancel: () => void
   onSubmit: (input: Parameters<ReturnType<typeof usePaymentManagement>['update']>[1], motif: string) => Promise<void>
 }) {
-  const enLigne = payment.mode_paiement === 'HELLOASSO'
+  const enLigne = payment.mode_paiement === 'HELLOASSO' || payment.mode_paiement === 'PAYPAL'
   const [v, setV] = useState({
     family_id: payment.family_id, montant: (payment.montant_cents / 100).toFixed(2).replace('.', ','), date: dateLocale(payment.date_paiement),
     mode: payment.mode_paiement, ref: payment.numero_cheque ?? '', par: payment.encaisse_par_nom, note: payment.commentaire ?? '', motif: '',
@@ -141,7 +141,7 @@ function FormModif({ payment, families, onCancel, onSubmit }: {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <SelectField label={t('payments.method')} value={v.mode} onChange={maj('mode')} disabled={enLigne}>
-          {(enLigne ? ['HELLOASSO' as ModePaiement] : MODES).map((m) => <option key={m} value={m}>{t(`payments.methods.${m}`)}</option>)}
+          {(enLigne ? [payment.mode_paiement] : MODES).map((m) => <option key={m} value={m}>{t(`payments.methods.${m}`)}</option>)}
         </SelectField>
         <TextField label={t('payments.reference')} value={v.ref} onChange={maj('ref')} />
       </div>

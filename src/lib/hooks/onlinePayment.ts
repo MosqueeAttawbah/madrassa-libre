@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom'
 import useSWR, { useSWRConfig } from 'swr'
 import { api } from '../api'
 import type { DemandeEcheancier } from '../echeancier'
+import type { FournisseurEnLigne } from '../types'
 import { useSession } from './session'
 
 const CLE = 'madrassa.paiement_en_cours'
@@ -70,10 +71,10 @@ export function useOnlinePayment() {
     return () => { void h.then((x) => x.remove()) }
   }, [verifier])
 
-  const payer = useCallback(async (demande: DemandeEcheancier) => {
+  const payer = useCallback(async (demande: DemandeEcheancier, fournisseur: FournisseurEnLigne = 'helloasso') => {
     if (!me.family_id) return
     setEtat('redirection')
-    const { redirectUrl, paiement_id } = await api.startOnlinePayment(me.family_id, demande)
+    const { redirectUrl, paiement_id } = await api.startOnlinePayment(me.family_id, demande, fournisseur)
     if (redirectUrl.startsWith('demo:')) { setEtat(demande.nb_mois > 1 ? 'echeancier' : 'paye'); void mutate(revalider); return }   // mode démo
     try { sessionStorage.setItem(CLE, paiement_id) } catch { /* indisponible */ }
     if (Capacitor.isNativePlatform()) await Browser.open({ url: redirectUrl, presentationStyle: 'popover' })
