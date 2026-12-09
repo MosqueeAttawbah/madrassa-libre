@@ -10,7 +10,7 @@ const toGrade = (r: Record<string, unknown>): Grade => ({
   coefficient: Number(r.coefficient),
 })
 
-export const gradesApi: Pick<Api, 'getClassGrades' | 'submitGrades' | 'getChildrenGrades' | 'deleteEvaluation' | 'listMatieresMasquees' | 'masquerMatiere'> = {
+export const gradesApi: Pick<Api, 'getClassGrades' | 'submitGrades' | 'getChildrenGrades' | 'deleteEvaluation' | 'renameEvaluation' | 'listMatieresMasquees' | 'masquerMatiere'> = {
   async getClassGrades(classId) {
     const rows = (await unwrap(
       supabase.from('grades').select('*').eq('class_id', classId).order('date', { ascending: false }),
@@ -34,6 +34,13 @@ export const gradesApi: Pick<Api, 'getClassGrades' | 'submitGrades' | 'getChildr
 
   async deleteEvaluation(classId, ev) {
     await unwrap(supabase.rpc('supprimer_evaluation', { p_class: classId, p_date: ev.date, p_matiere: ev.matiere, p_intitule: ev.intitule }))
+  },
+
+  async renameEvaluation(classId, ev, nouveau) {
+    await unwrap(supabase.rpc('modifier_evaluation', {
+      p_class: classId, p_date: ev.date, p_matiere: ev.matiere, p_intitule: ev.intitule,
+      p_nouvel_intitule: nouveau.intitule, p_nouvelle_matiere: nouveau.matiere, p_nouvelle_date: nouveau.date,
+    }))
   },
 
   async listMatieresMasquees() {

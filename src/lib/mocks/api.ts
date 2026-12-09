@@ -278,6 +278,15 @@ export const mockApi: Api = {
     }
     return latence(undefined, 300)
   },
+  async renameEvaluation(classId, ev, nouveau) {
+    assertWrite('professeur', 'admin')
+    for (const g of db.grades) {
+      if (g.class_id === classId && g.date === ev.date && g.matiere === ev.matiere && (g.intitule ?? null) === ev.intitule) {
+        g.intitule = nouveau.intitule.trim() || null; g.matiere = nouveau.matiere.trim(); g.date = nouveau.date
+      }
+    }
+    return latence(undefined, 300)
+  },
   listMatieresMasquees: () => latence([...matieresMasqueesDemo]),
   async masquerMatiere(matiere, masquer) {
     const i = matieresMasqueesDemo.findIndex((m) => m.matiere.toLowerCase() === matiere.toLowerCase())

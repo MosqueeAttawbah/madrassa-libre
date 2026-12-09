@@ -133,7 +133,7 @@ for (const c of classes) {
       grades.push({
         id: uid('g'), student_id: cs.student_id, class_id: c.id, date: iso(subDays(today, joursAvant as number)),
         matiere: MATIERES[c.id]!, intitule: intitule as string, note: Math.round((9 + rand() * 11) * 2) / 2,
-        bareme: 20, coefficient: intitule === 'Récitation' ? 2 : 1, palier: null,
+        bareme: 20, coefficient: intitule === 'Récitation' ? 2 : 1, palier: null, cree_par: c.teacher_id ?? null,
         appreciation: rand() > 0.6 ? 'Bon travail, continue ainsi.' : null,
       })
     }

@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Check, ChevronRight, NotebookPen, Plus, Trash2, X } from 'lucide-react'
+import { Check, ChevronRight, NotebookPen, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useParams } from 'react-router-dom'
 import type { z } from 'zod'
 import { TopBar } from '../../components/shell/TopBar'
 import { GradeEntryTable, isValidGrade } from '../../components/teacher/GradeEntryTable'
+import { PastilleCouleur } from '../../components/teacher/PastilleCouleur'
 import { ActionBar } from '../../components/ui/ActionBar'
 import { Badge } from '../../components/ui/Badge'
 import { BottomSheet } from '../../components/ui/BottomSheet'
@@ -21,18 +22,23 @@ import { dictionary, t } from '../../lib/i18n'
 import { haptic } from '../../lib/native/haptics'
 import { evaluationSchema, type EvaluationForm } from '../../lib/schemas'
 import { useSession } from '../../lib/hooks/session'
-import { useClass, useClassGrades, useClassRoster, useDeleteEvaluation, useMatieresMasquees, useSubmitGrades } from '../../lib/hooks/teacher'
+import { useCouleursEvaluations } from '../../lib/hooks/couleursEvaluations'
+import { useClass, useClassGrades, useClassRoster, useDeleteEvaluation, useMatieresMasquees, useRenameEvaluation, useSubmitGrades } from '../../lib/hooks/teacher'
 import type { Grade } from '../../lib/types'
 
-interface Evaluation { key: string; intitule: string; matiere: string; date: string; bareme: number; coefficient: number; notes: Grade[] }
+/** id : identifiant de la première note (stable quand l'évaluation est renommée), sert à mémoriser sa couleur. */
+interface Evaluation { key: string; id: string; intitule: string; matiere: string; date: string; bareme: number; coefficient: number; notes: Grade[] }
 
 function grouper(grades: Grade[]): Evaluation[] {
   const map = new Map<string, Evaluation>()
   for (const g of grades) {
     const key = `${g.date}|${g.matiere}|${g.intitule ?? ''}`
-    const ev = map.get(key) ?? { key, intitule: g.intitule ?? g.matiere, matiere: g.matiere, date: g.date, bareme: g.bareme, coefficient: g.coefficient, notes: [] }
+    const ev = map.get(key) ?? { key, id: '', intitule: g.intitule ?? g.matiere, matiere: g.matiere, date: g.date, bareme: g.bareme, coefficient: g.coefficient, notes: [] }
     ev.notes.push(g)
     map.set(key, ev)
+  }
+  for (const ev of map.values()) {
+    ev.id = [...ev.notes].sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.id.localeCompare(b.id))[0]!.id
   }
   return [...map.values()].sort((a, b) => b.date.localeCompare(a.date))
 }
@@ -59,6 +65,10 @@ export default function GradesPage() {
   const grades = useClassGrades(classId)
   const submitGrades = useSubmitGrades(classId)
   const deleteEvaluation = useDeleteEvaluation(classId)
+  const renameEvaluation = useRenameEvaluation(classId)
+  const { couleurs, colorer } = useCouleursEvaluations(me.real_id)
+  // Modification de l'intitulé / la matière / la date d'une évaluation enregistrée
+  const [edition, setEdition] = useState<{ intitule: string; matiere: string; date: string } | null>(null)
   const masqueesSrv = useMatieresMasquees()
 
   const [creation, setCreation] = useState(false)
@@ -154,7 +164,24 @@ Les évaluations et les notes déjà enregistrées dans cette matière sont cons
     } finally { setEnvoi(false) }
   }
 
-  function fermer() { setEvaluation(null); setValues({}); setComments({}); setAbsents({}); setExistantes({}) }
+  async function renommer() {
+    if (!evaluation || !edition) return
+    const lignes = Object.values(existantes)
+    if (!lignes.length) return
+    setEnvoi(true)
+    try {
+      await renameEvaluation({ date: evaluation.date, matiere: evaluation.matiere, intitule: lignes[0]!.intitule ?? null }, edition)
+      const intitule = edition.intitule.trim() || edition.matiere.trim()
+      setEvaluation({ ...evaluation, intitule, matiere: edition.matiere.trim(), date: edition.date })
+      // les notes ouvertes portent désormais le nouveau nom (utile pour enregistrer ou supprimer ensuite)
+      setExistantes(Object.fromEntries(Object.entries(existantes).map(([k, g]) => [k, { ...g, intitule: edition.intitule.trim() || null, matiere: edition.matiere.trim(), date: edition.date }])))
+      setEdition(null); haptic.success(); toast.show('Évaluation modifiée, notes conservées.')
+    } catch (e) {
+      haptic.error(); toast.show((e as Error).message, { tone: 'error' })
+    } finally { setEnvoi(false) }
+  }
+
+  function fermer() { setEdition(null); setEvaluation(null); setValues({}); setComments({}); setAbsents({}); setExistantes({}) }
 
   async function enregistrer() {
     if (!evaluation || !roster.data) return
@@ -187,10 +214,14 @@ Les évaluations et les notes déjà enregistrées dans cette matière sont cons
       <>
         <TopBar title={evaluation.intitule} back={`/classes/${classId}/grades`}
           subtitle={`${evaluation.matiere} · ${formatDate(evaluation.date)} · /${evaluation.bareme} · coef. ${evaluation.coefficient}`}
-          actions={peutSupprimer ? (
+          actions={peutSupprimer ? (<>
+            <Button variant="ghost" size="sm" aria-label="Modifier l’intitulé, la matière ou la date" disabled={envoi}
+              onClick={() => setEdition({ intitule: Object.values(existantes)[0]?.intitule ?? '', matiere: evaluation.matiere, date: evaluation.date })}>
+              <Pencil aria-hidden size={18} /><span className="hidden sm:inline">Modifier</span>
+            </Button>
             <Button variant="ghost" size="sm" className="me-1 text-danger" aria-label="Supprimer l’évaluation" disabled={envoi} onClick={() => void supprimerEvaluation()}>
               <Trash2 aria-hidden size={18} /><span className="hidden sm:inline">Supprimer l’évaluation</span>
-            </Button>) : undefined} />
+            </Button></>) : undefined} />
         <div className="mx-auto lg:mx-0 max-w-2xl px-3 lg:px-8">
           <p className="mb-2 px-1 text-xs text-muted">Un champ laissé vide est enregistré « non noté ». Cochez « Abs. » pour un élève absent : « abs » sur le bulletin.</p>
           <Async {...roster} onRetry={() => void roster.mutate()} skeleton={<ListSkeleton rows={8} />}>
@@ -209,6 +240,21 @@ Les évaluations et les notes déjà enregistrées dans cette matière sont cons
             </Button>
           </div>
         </ActionBar>
+        <BottomSheet open={!!edition} onOpenChange={(o) => { if (!o) setEdition(null) }} title="Modifier l’évaluation"
+          description="Les notes déjà saisies sont conservées.">
+          {edition && (
+            <form noValidate className="space-y-3" onSubmit={(e) => { e.preventDefault(); void renommer() }}>
+              <TextField label={t('grades.label')} value={edition.intitule} maxLength={120}
+                onChange={(e) => setEdition({ ...edition, intitule: e.target.value })} />
+              <SelectField label={t('grades.subject')} value={edition.matiere} onChange={(e) => setEdition({ ...edition, matiere: e.target.value })}>
+                {sansDoublon([edition.matiere, ...matieres]).map((m) => <option key={m}>{m}</option>)}
+              </SelectField>
+              <TextField label={t('grades.date')} type="date" max={todayIso()} value={edition.date}
+                onChange={(e) => setEdition({ ...edition, date: e.target.value })} />
+              <Button type="submit" size="lg" block disabled={envoi || !edition.matiere.trim() || !edition.date}>Enregistrer les modifications</Button>
+            </form>
+          )}
+        </BottomSheet>
       </>
     )
   }
@@ -226,19 +272,27 @@ Les évaluations et les notes déjà enregistrées dans cette matière sont cons
             const notes = ev.notes.map((n) => n.note).filter((n): n is number => n !== null)
             const moy = notes.length ? notes.reduce((a, b) => a + b, 0) / notes.length : null
             const abs = ev.notes.filter((n) => n.absent).length
+            const couleur = couleurs[ev.id]
             return (
-              <button key={ev.key} type="button" onClick={() => ouvrir(ev)} className="block w-full text-start"
+              <div key={ev.key} className="relative">
+              <button type="button" onClick={() => ouvrir(ev)} className="block w-full text-start"
                 aria-label={`${ev.intitule} : compléter ou modifier les notes`}>
-                <Card className="flex items-center gap-3">
+                <Card className="flex items-center gap-3"
+                  style={couleur ? { background: `color-mix(in srgb, ${couleur} var(--mix-couleur-classe), var(--color-surface))`, borderInlineStart: `6px solid color-mix(in srgb, ${couleur} 100%, #000 18%)` } : undefined}>
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold">{ev.intitule}</div>
                     <div className="text-sm text-muted">{ev.matiere} · {formatDate(ev.date)} · coef. {ev.coefficient}</div>
                     <div className="text-xs text-muted">{notes.length} noté{notes.length > 1 ? 's' : ''} sur {roster.data?.length ?? ev.notes.length}{abs ? ` · ${abs} abs.` : ''} · toucher pour compléter / modifier</div>
                   </div>
                   {moy !== null && <Badge tone="primary">{t('grades.average')} {moy.toFixed(1).replace('.', ',')}/{ev.bareme}</Badge>}
+                  <span aria-hidden className="w-8 shrink-0" />
                   <ChevronRight aria-hidden size={18} className="shrink-0 text-muted rtl:rotate-180" />
                 </Card>
               </button>
+              <div className="absolute inset-y-0 end-9 flex items-center">
+                <PastilleCouleur couleur={couleur} libelle={ev.intitule} onChange={(hex) => colorer(ev.id, hex)} />
+              </div>
+              </div>
             )
           })}
         </Async>

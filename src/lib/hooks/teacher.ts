@@ -108,6 +108,13 @@ export function useDeleteEvaluation(classId: string) {
     mutate(key, api.deleteEvaluation(classId, ev).then(() => undefined), { populateCache: false, revalidate: true })
 }
 
+export function useRenameEvaluation(classId: string) {
+  const { mutate } = useSWRConfig()
+  const key = ['grades', useScope(), classId]
+  return (ev: { date: string; matiere: string; intitule: string | null }, nouveau: { intitule: string; matiere: string; date: string }) =>
+    mutate(key, api.renameEvaluation(classId, ev, nouveau).then(() => undefined), { populateCache: false, revalidate: true })
+}
+
 export function useMatieresMasquees() {
   const me = useSession()
   return useSWR(['matieres-masquees', me.effective_id], () => api.listMatieresMasquees())

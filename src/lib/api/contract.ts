@@ -57,6 +57,8 @@ export interface Api {
   getChildrenGrades(): Promise<Grade[]>
   /** Supprime une évaluation entière (réservé à son créateur et à l'administrateur). */
   deleteEvaluation(classId: string, ev: { date: string; matiere: string; intitule: string | null }): Promise<void>
+  /** Renomme une évaluation (intitulé, matière, date) ; les notes sont conservées. */
+  renameEvaluation(classId: string, ev: { date: string; matiere: string; intitule: string | null }, nouveau: { intitule: string; matiere: string; date: string }): Promise<void>
   /** Matières retirées des suggestions : `globale` = pour toute l'appli. */
   listMatieresMasquees(): Promise<{ matiere: string; globale: boolean }[]>
   /** Retire (ou remet) une matière des suggestions. Renvoie 'TOUS' (admin / compte école) ou 'MOI'. */

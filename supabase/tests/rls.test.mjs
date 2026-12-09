@@ -1205,6 +1205,22 @@ console.log('\nSuppression d\'une évaluation et matières retirées (migrations
     await as(U.prof, `insert into grades (student_id, class_id, matiere, intitule, note) values ('${S.a2}','${C.c2}','Lecture','Erreur 2',5)`)
     return (await as(U.admin, `select supprimer_evaluation('${C.c2}', current_date, 'Lecture', 'Erreur 2') n`)).rows[0].n === 1
   })
+  // Migration 46 : renommer une évaluation (notes conservées)
+  await as(U.prof, `insert into grades (student_id, class_id, matiere, intitule, note) values ('${S.a2}','${C.c2}','Lecture','Renommer',7)`)
+  await refuse('un autre professeur ne renomme pas l\'évaluation', () =>
+    as(U.prof2, `select modifier_evaluation('${C.c2}', current_date, 'Lecture', 'Renommer', 'X', 'Lecture', current_date)`))
+  await ok('le créateur renomme intitulé et matière, la note reste', async () => {
+    const r = (await as(U.prof, `select modifier_evaluation('${C.c2}', current_date, 'Lecture', 'Renommer', ' Dictée 1 ', 'Écriture', current_date) n`)).rows[0].n
+    const g = (await db.query(`select * from grades where intitule = 'Dictée 1'`)).rows
+    return r === 1 && g.length === 1 && g[0].matiere === 'Écriture' && Number(g[0].note) === 7 && g[0].cree_par === U.prof
+  })
+  await refuse('pas de fusion avec une évaluation existante', async () => {
+    await as(U.prof, `insert into grades (student_id, class_id, matiere, intitule, note) values ('${S.a2}','${C.c2}','Écriture','Dictée 2',8)`)
+    return as(U.prof, `select modifier_evaluation('${C.c2}', current_date, 'Écriture', 'Dictée 1', 'Dictée 2', 'Écriture', current_date)`)
+  })
+  await ok('l\'administrateur renomme l\'évaluation d\'un professeur', async () =>
+    (await as(U.admin, `select modifier_evaluation('${C.c2}', current_date, 'Écriture', 'Dictée 2', 'Dictée 3', 'Écriture', current_date) n`)).rows[0].n === 1)
+  await db.query(`delete from grades where intitule in ('Dictée 1', 'Dictée 3')`)
   const notesLecture = async () => n(await db.query(`select * from grades where matiere = 'Lecture'`))
   const avant = await notesLecture()
   await ok('un professeur retire une matière : pour lui seul', async () =>

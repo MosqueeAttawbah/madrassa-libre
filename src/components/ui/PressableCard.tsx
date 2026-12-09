@@ -15,6 +15,6 @@ export function PressableCard({ to, onClick, children, className = '', label, st
   return <button type="button" onClick={onClick} aria-label={label} style={style} className={`${base} w-full ${className}`}>{children}</button>
 }
 
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-line ${className}`}>{children}</section>
+export function Card({ children, className = '', style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
+  return <section className={`rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-line ${className}`} style={style}>{children}</section>
 }
