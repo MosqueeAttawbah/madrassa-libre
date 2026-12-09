@@ -5,8 +5,8 @@
 >
 > Mise à disposition **gratuitement et sans contrepartie** par la Mosquée Attawbah (Vendôme). Don possible, si vous le souhaitez, directement à la mosquée : https://www.helloasso.com/associations/association-cultuelle-musulmane-vendomoise/formulaires/8
 
-Gestion d'une école coranique associative (de quelques dizaines à quelques centaines de familles) : appel, notes, bulletins, vie scolaire,
-cotisations (HelloAsso), demandes des professeures validées par la direction / le secrétariat.
+Gestion d'une madrassa, d'une école ou d'une structure associative (de quelques dizaines à quelques centaines de familles) : appel, notes, bulletins, vie scolaire,
+cotisations (paiement en ligne HelloAsso ou PayPal), demandes des professeures validées par la direction / le secrétariat.
 
 - **Front** : Vite + React + TypeScript + Tailwind, PWA ; **Android** : Capacitor (`android/`).
 - **Back** : Supabase (Postgres + RLS + fonctions SQL `security definer`, fonctions Edge Deno dans `supabase/functions/`).

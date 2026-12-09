@@ -1,6 +1,6 @@
 # Installer l'application Madrassa pour votre structure
 
-Ce guide permet à une école coranique, une mosquée ou une association d'avoir **sa propre application** : son site, sa base de données, son appli Android, avec ses familles, son nom et son logo. Elle reçoit ensuite **automatiquement chaque mise à jour**, sans rien refaire.
+Ce guide permet à une madrassa, une école ou une association d'avoir **sa propre application** : son site, sa base de données, son appli Android, avec ses familles, son nom et son logo. Elle reçoit ensuite **automatiquement chaque mise à jour**, sans rien refaire.
 
 - **Durée :** environ 1 h 30 la première fois.
 - **Compétences :** aucune en programmation. Il suffit de savoir copier-coller.
@@ -9,7 +9,12 @@ Ce guide permet à une école coranique, une mosquée ou une association d'avoir
 > **Mise à disposition gratuite et sans contrepartie** par la Mosquée Attawbah (Vendôme). Si l'application vous rend service,
 > vous pouvez, si vous le souhaitez, faire un don directement à la mosquée : https://www.helloasso.com/associations/association-cultuelle-musulmane-vendomoise/formulaires/8
 
-> Vos données (familles, élèves, paiements) restent **chez vous**, dans votre propre base Supabase. Ni l'auteur de l'application ni les autres structures n'y ont accès.
+> **Ce qui est mis à disposition, c'est l'application (l'interface), vide.** Vos données (familles, élèves, notes, paiements) restent **chez vous**,
+> dans **votre propre** base Supabase, que vous créez à l'étape 2 et que vous remplissez vous-même (étape 6 : import Excel ou saisie).
+> Seul **l'administrateur de votre structure**, titulaire des comptes GitHub, Supabase et Vercel, y a accès. Ni les auteurs de l'application,
+> ni la Mosquée Attawbah, ni les autres structures ne peuvent les voir. Dans l'application, chaque compte ne voit que ce que son rôle permet
+> (voir [Les comptes et leurs droits](#6-bis-les-comptes-et-leurs-droits)).
+> Seule exception, que vous pouvez désactiver : le texte des suggestions (bugs, idées) est transmis aux auteurs, **sans le nom de la personne**.
 
 ---
 
@@ -21,9 +26,9 @@ Ce guide permet à une école coranique, une mosquée ou une association d'avoir
 3. [Créer le site (Vercel)](#3-créer-le-site-vercel)
 4. [Régler GitHub (mise à jour automatique)](#4-régler-github-mise-à-jour-automatique)
 5. [Première installation et compte administrateur](#5-première-installation-et-compte-administrateur)
-6. [Personnaliser l'application](#6-personnaliser-lapplication)
+6. [Personnaliser l'application](#6-personnaliser-lapplication) — puis [Les comptes et leurs droits](#6-bis-les-comptes-et-leurs-droits)
 7. [L'application Android](#7-lapplication-android)
-8. [Options : e-mails, paiement HelloAsso, notifications](#8-options)
+8. [Options : e-mails, paiement en ligne HelloAsso et PayPal, notifications](#8-options)
 9. [Protection des données (RGPD)](#9-protection-des-données-rgpd)
 10. [Les mises à jour automatiques](#10-les-mises-à-jour-automatiques)
 11. [Dépannage](#11-dépannage)
@@ -177,6 +182,7 @@ Dans l'application, ouvrez **Administration → Structure** et remplissez :
 
 - **nom de l'école**, **association** (responsable des données), **adresse**, **téléphone**, **e-mail de contact** ;
 - **IBAN** et **lien de paiement en ligne** (facultatifs) : ils apparaissent dans les relances de cotisation ;
+- **paiement en ligne proposé aux familles** : HelloAsso et/ou PayPal (cases à cocher, voir [étape 8](#8-options)) ;
 - **logos** : ils s'affichent sur les fiches d'inscription et les bulletins ;
 - **règlement intérieur** : un PDF et, si vous voulez, ses pages en images pour une lecture confortable sur téléphone ;
 - **personnes habilitées à recevoir un paiement** (une par ligne) : proposées à l'encaissement ; un paiement reçu par quelqu'un d'autre est signalé. Laissez vide pour ne pas contrôler ;
@@ -185,6 +191,32 @@ Dans l'application, ouvrez **Administration → Structure** et remplissez :
 Réglez ensuite, dans **Réglages**, le **barème des cotisations**. Puis créez les classes, les professeurs, et importez les familles : **Administration → Import**, avec le modèle Excel fourni.
 
 Ces réglages ne sont **jamais écrasés** par les mises à jour.
+
+---
+
+## 6 bis. Les comptes et leurs droits
+
+L'administrateur crée les comptes dans **Comptes** (un par personne, jamais partagé). Chacun ne voit que ce que son rôle permet :
+c'est la base de données elle-même qui l'impose, pas seulement l'affichage.
+
+| Compte | Onglets (barre du bas) | Ce qu'il peut faire | Ce qu'il ne peut pas faire |
+|---|---|---|---|
+| **Famille** (parents) | Accueil · Présences · Notes · Scolarité · Profil | Voir **ses** enfants : absences, retards, notes, bulletins ; payer en ligne ; télécharger ses reçus ; demander une correction de sa fiche | Voir les autres familles ; modifier une note ou un appel |
+| **Professeur** | Classes (appel) · Notes · Demandes · Accueil & do'as | Faire l'appel et saisir les notes de **ses** classes ; préparer les bulletins ; demander l'ajout, la modification ou le retrait d'un élève | Voir les paiements ; modifier une fiche sans validation |
+| **Direction** (directeur et 2 adjoints au plus : un compte professeur avec des droits en plus) | Les onglets professeur + **Vie scolaire** | Valider les demandes des professeurs ; traiter les écarts d'appel (enfant marqué présent puis absent…) ; recevoir les alertes ; donner ou retirer les droits d'adjoint | Voir les paiements |
+| **Secrétariat** | Paiements · Familles · Élèves · Relances · Validation | Encaisser et éditer les reçus ; **valider les paiements en ligne** ; relancer les familles ; tenir les fiches familles et élèves ; valider les demandes des familles | Créer des comptes ; modifier les réglages de la structure ; supprimer seul un paiement (il faut 2 validations du secrétariat) |
+| **Administrateur** | Vue d'ensemble · Validation · Comptes · Mode test, et le menu **ADMIN** | Tout ce que fait le secrétariat, plus : comptes, réglages, import, mode test | — |
+
+**Le menu ADMIN** (bouton rond en haut à droite sur téléphone, barre de gauche sur ordinateur) donne accès à tous les écrans :
+Familles · Élèves · Inscriptions · Classes · Cotisations (barème) · Structure (nom, logos, paiements en ligne…) · Import Excel ·
+Planning & effectifs · Paiements · Relances · Appel · Vie scolaire.
+
+**Mode test :** l'administrateur peut voir l'application « comme » un parent ou un professeur, en lecture seule, pour vérifier ce qu'il voit.
+
+**Double authentification :** obligatoire pour l'administrateur et le secrétariat (code à 6 chiffres d'une application d'authentification).
+
+Un **vademecum** d'une page par profil est fourni, à distribuer : `docs/VADEMECUM_PARENTS.md`, `docs/VADEMECUM_PROFESSEURS.md`,
+`docs/VADEMECUM_DIRECTION_SECRETARIAT_ADMIN.md` (versions PDF dans le dossier `docs/pdf`).
 
 ---
 
@@ -226,20 +258,74 @@ Avec une adresse Gmail de la structure :
 | `SMTP_PASS` | le mot de passe d'application (16 lettres) |
 | `SMTP_FROM` | `Nom de l'école <adresse@gmail.com>` |
 
-### Paiement en ligne HelloAsso
+### Paiement en ligne : HelloAsso et/ou PayPal
 
-1. Dans HelloAsso, créez une clé API : **Mon compte → Intégrations et API**.
-2. Ajoutez ces secrets dans Supabase :
-   - `HELLOASSO_CLIENT_ID` et `HELLOASSO_CLIENT_SECRET` ;
-   - `HELLOASSO_ORG_SLUG` : le nom de votre association dans l'adresse HelloAsso ;
-   - `HELLOASSO_WEBHOOK_SECRET` : une longue suite de lettres et de chiffres au hasard.
-3. Dans HelloAsso, réglez l'adresse de notification sur
-   `https://<SUPABASE_PROJECT_REF>.supabase.co/functions/v1/helloasso-webhook?cle=<HELLOASSO_WEBHOOK_SECRET>`.
-4. Si HelloAsso bloque les serveurs Supabase, activez le relais :
-   - mettez la même longue valeur dans le secret Supabase `HELLOASSO_RELAIS_SECRET` **et** dans la variable Vercel `HELLOASSO_RELAIS_SECRET` ;
+**Le principe :**
+- la famille paie depuis l'onglet **Scolarité**, sur la page sécurisée de HelloAsso ou de PayPal ;
+- **la structure ne voit ni ne manipule aucune donnée bancaire** : la carte est saisie chez HelloAsso ou PayPal, jamais dans l'application ;
+- le paiement **arrive tout seul** dans l'application, avec son reçu, et le solde de la famille est mis à jour ;
+- il reste **« à valider »** : l'administrateur ou le secrétariat le contrôle sur le compte HelloAsso ou PayPal de l'association,
+  puis clique **Valider** (écran **Paiements**, bloc « paiements en ligne à valider »). En cas d'erreur, il le supprime depuis son reçu.
+
+Vous pouvez proposer l'un, l'autre ou les deux : **Administration → Structure → Paiement en ligne proposé aux familles**.
+
+| | HelloAsso | PayPal |
+|---|---|---|
+| Frais pour l'association | 0 € (HelloAsso propose aux familles une contribution volontaire, qu'elles peuvent mettre à 0 €) | Frais PayPal à chaque paiement (voir le tarif « associations » sur paypal.com) |
+| Paiement en plusieurs fois | Oui (jusqu'à 12 mois) | Non, en une fois |
+| Moyen de paiement de la famille | Carte bancaire | Compte PayPal ou carte bancaire |
+
+#### HelloAsso, pas à pas
+
+1. **Créez le compte de l'association** sur [helloasso.com](https://www.helloasso.com) (gratuit), si ce n'est pas déjà fait, et faites-la vérifier (pièces demandées par HelloAsso).
+2. **Créez une clé API :** dans HelloAsso, **Mon compte → Intégrations et API → Générer une clé**. 📝 Notez le **Client ID** et le **Client Secret**.
+3. 📝 Notez le **nom de votre association dans l'adresse HelloAsso** : dans `https://www.helloasso.com/associations/ma-mosquee`, c'est `ma-mosquee`.
+4. **Inventez un secret de notification :** une longue suite de 40 lettres et chiffres au hasard (un gestionnaire de mots de passe sait le faire). 📝
+5. **Dans Supabase → Edge Functions → Secrets → Add new secret**, ajoutez :
+
+| Secret | Valeur |
+|---|---|
+| `HELLOASSO_CLIENT_ID` | le Client ID (point 2) |
+| `HELLOASSO_CLIENT_SECRET` | le Client Secret (point 2) |
+| `HELLOASSO_ORG_SLUG` | le nom de l'association dans l'adresse (point 3) |
+| `HELLOASSO_WEBHOOK_SECRET` | le secret de notification (point 4) |
+
+6. **Dans HelloAsso → Mon compte → Intégrations et API → Notifications**, collez l'adresse :
+   `https://<SUPABASE_PROJECT_REF>.supabase.co/functions/v1/helloasso-webhook?cle=<HELLOASSO_WEBHOOK_SECRET>`
+7. **Dans l'application → Administration → Structure**, cochez **HelloAsso**, puis **Enregistrer**.
+8. **Essai :** avec un compte famille, payez 1 €. Le paiement doit apparaître « à valider » dans **Paiements** en moins d'une minute. Validez-le.
+   Remboursez-le ensuite depuis HelloAsso et supprimez-le dans l'application.
+9. **Si HelloAsso bloque les serveurs Supabase** (message « bloqué par le pare-feu »), activez le relais :
+   - mettez une même longue valeur dans le secret Supabase `HELLOASSO_RELAIS_SECRET` **et** dans la variable Vercel `HELLOASSO_RELAIS_SECRET` ;
    - ajoutez le secret Supabase `HELLOASSO_RELAIS_URL` avec la valeur `APP_URL/api/helloasso`.
 
-Le détail est dans `docs/HELLOASSO_ET_RELANCES.md`.
+*Facultatif :* un formulaire HelloAsso fixe (« lien de paiement ») peut aussi être saisi dans **Structure → Lien de paiement en ligne** :
+il est cité dans les relances, et le secrétariat rattache chaque paiement reçu à la bonne famille (écran **Validation**).
+Le détail technique est dans `docs/HELLOASSO_ET_RELANCES.md`.
+
+#### PayPal, pas à pas
+
+1. **Ouvrez un compte PayPal Business au nom de l'association** sur [paypal.com/fr/business](https://www.paypal.com/fr/business) et faites-le vérifier
+   (PayPal demande les statuts et un justificatif ; comptez quelques jours).
+2. **Créez les clés :** connectez-vous avec ce compte sur [developer.paypal.com](https://developer.paypal.com) → **Apps & Credentials**.
+   - Choisissez l'onglet **Live** (et non « Sandbox »), puis **Create App**, type **Merchant**, nom par exemple `Madrassa`.
+   - 📝 Notez le **Client ID** et le **Secret** affichés.
+3. **Dans Supabase → Edge Functions → Secrets**, ajoutez :
+
+| Secret | Valeur |
+|---|---|
+| `PAYPAL_CLIENT_ID` | le Client ID |
+| `PAYPAL_CLIENT_SECRET` | le Secret |
+
+4. **Dans l'application → Administration → Structure**, cochez **PayPal**, puis **Enregistrer**.
+5. **Essai :** avec un compte famille, payez 1 € par PayPal. Au retour dans l'application, le paiement est enregistré « à valider » :
+   validez-le, puis remboursez-le depuis PayPal et supprimez-le dans l'application.
+
+Il n'y a **rien à régler côté notifications** pour PayPal : l'argent n'est débité qu'au moment où **votre** serveur confirme la commande,
+après avoir vérifié son montant. Si la famille ferme la page avant, rien n'est débité.
+
+*Pour des essais sans argent réel :* utilisez les clés de l'onglet **Sandbox** et ajoutez le secret `PAYPAL_API_URL` = `https://api-m.sandbox.paypal.com`.
+Supprimez ce secret et remettez les clés **Live** ensuite.
 
 ### Notifications sur téléphone (Android)
 

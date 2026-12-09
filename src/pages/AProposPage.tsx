@@ -54,7 +54,7 @@ export default function AProposPage() {
 
         <Bloc icon={Info} titre="À propos">
           <p>
-            <b>{PROJET.nom}</b> est une application de gestion d'école coranique : appel, notes, bulletins, vie scolaire, cotisations et
+            <b>{PROJET.nom}</b> est une application de gestion pour les madrassas, écoles et structures associatives : appel, notes, bulletins, vie scolaire, cotisations et
             échanges avec les familles.
           </p>
           {p?.nom_etablissement && (
