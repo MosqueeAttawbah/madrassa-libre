@@ -34,8 +34,8 @@ export default function AProposPage() {
         <section className="space-y-3 rounded-2xl bg-primary-soft p-4 ring-1 ring-primary/20">
           <h2 className="flex items-center gap-2 text-base font-semibold text-primary"><HandHeart aria-hidden size={20} />Faire un don</h2>
           <p className="text-sm leading-relaxed">
-            Cette application est <b>mise à disposition gratuitement et sans contrepartie</b> par la {PROJET.editeur}, pour toutes les écoles
-            qui souhaitent l'utiliser. Si elle vous rend service, vous pouvez soutenir la mosquée : <b>votre don lui revient à 100 %</b>.
+            Cette application est <b>mise à disposition gratuitement et sans contrepartie</b>, pour toutes les écoles et structures
+            qui souhaitent l'utiliser. Si elle vous rend service, vous pouvez faire un don : <b>il est versé directement à {PROJET.beneficiaireDon}, sans intermédiaire</b>.
           </p>
           <div className="flex flex-wrap gap-2">
             <a href={PROJET.lienDon} target="_blank" rel="noreferrer"
@@ -49,7 +49,7 @@ export default function AProposPage() {
               </a>
             )}
           </div>
-          <p className="text-xs text-muted">HelloAsso ne prélève aucun frais à la mosquée ; il vous propose une contribution facultative à son fonctionnement, que vous pouvez mettre à 0 €.</p>
+          <p className="text-xs text-muted">HelloAsso ne prélève aucun frais ; il vous propose une contribution facultative à son fonctionnement, que vous pouvez mettre à 0 €.</p>
         </section>
 
         <Bloc icon={Info} titre="À propos">
@@ -60,7 +60,6 @@ export default function AProposPage() {
           {p?.nom_etablissement && (
             <p>Elle est utilisée ici par <b>{p.nom_etablissement}</b>{p.nom_association ? ` (${p.nom_association})` : ''}, qui est responsable de vos données. {p.email_contact && <>Contact : <a className={lien} href={`mailto:${p.email_contact}`}>{p.email_contact}</a></>}</p>
           )}
-          <p>Conception et maintenance : {PROJET.editeur}.</p>
         </Bloc>
 
         <Bloc icon={Sparkles} titre="Une idée, un bug ?">

@@ -166,7 +166,7 @@ export default function FichePage() {
 
             <table className="mx-auto mt-6 w-[85%] border-collapse bg-[#ebf1de] text-[9.5pt]" style={{ fontFamily: '"Times New Roman", serif' }}>
               <tbody>
-                <tr><td colSpan={4} className="border border-[#9bbb59] bg-[#c3d69b] px-2 py-0.5 text-center font-bold">⚠ --- CADRE RÉSERVÉ AU RESPONSABLE DE L’ACMV --- ⚠</td></tr>
+                <tr><td colSpan={4} className="border border-[#9bbb59] bg-[#c3d69b] px-2 py-0.5 text-center font-bold">⚠ --- CADRE RÉSERVÉ À L’ADMINISTRATION --- ⚠</td></tr>
                 <tr className="text-center font-bold">
                   <td className="border border-[#9bbb59] px-1">Date</td>
                   <td className="border border-[#9bbb59] px-1">Payé <span className="text-[7.5pt] font-normal italic">(chèque, virement, espèce, Helloasso)</span></td>

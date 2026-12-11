@@ -4,7 +4,8 @@
  */
 export const PROJET = {
   nom: 'Madrassa',
-  editeur: 'Mosquée Attawbah (Association Cultuelle Musulmane Vendômoise)',
+  /** Volontairement anonyme : ni le nom de la mosquée ni celui de l'association n'apparaissent dans l'appli. */
+  beneficiaireDon: 'une mosquée',
   /** Dons par HelloAsso : aucun frais prélevé à l'association (HelloAsso propose au donateur une contribution facultative). */
   lienDon: 'https://www.helloasso.com/associations/association-cultuelle-musulmane-vendomoise/formulaires/8',
   /** Lien PayPal de la mosquée (paypal.me/… ou bouton de don) ; vide = bouton masqué. */
