@@ -1455,5 +1455,17 @@ console.log('\nPayPal et validation des paiements en ligne (migration 48)')
   })
   await refuse('réglages paiement interdits au secrétariat', () => as(U.sec, `select modifier_structure('{"paiement_paypal": false}'::jsonb)`))
 }
+{
+  console.log('\nSuggestions externes par e-mail (migration 49)')
+  await refuse('compteur interdit aux comptes connectés', () => as(U.admin, `select noter_suggestion_externe()`))
+  await ok('compteur : 30 par heure puis refus, sans texte enregistré', async () => {
+    await db.query(`delete from suggestions_externes_recues`)
+    const avant = n(await db.query(`select 1 from suggestions`))
+    for (let i = 0; i < 30; i++) await db.query(`select noter_suggestion_externe()`)
+    let refuseOk = false
+    try { await db.query(`select noter_suggestion_externe()`) } catch { refuseOk = true }
+    return refuseOk && n(await db.query(`select 1 from suggestions`)) === avant
+  })
+}
 console.log(echecs ? `\n${echecs} ÉCHEC(S)` : '\nTous les tests passent.')
 process.exit(echecs ? 1 : 0)
