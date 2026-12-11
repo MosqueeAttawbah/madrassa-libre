@@ -10,7 +10,7 @@ export const PROJET = {
   lienDon: 'https://www.helloasso.com/associations/association-cultuelle-musulmane-vendomoise/formulaires/8',
   /** Lien PayPal de la mosquée (paypal.me/… ou bouton de don) ; vide = bouton masqué. */
   lienPaypal: '',
-  depot: 'https://github.com/MosqueeAttawbah/madrassa-libre',
+  depot: 'https://github.com/waqf-dev/madrassa-libre',
   licence: 'GNU AGPL v3',
   lienLicence: 'https://www.gnu.org/licenses/agpl-3.0.fr.html',
 }

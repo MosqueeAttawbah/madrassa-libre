@@ -3,7 +3,7 @@
 > **Votre école veut l'utiliser ?** Suivez le guide pas à pas : [docs/INSTALLER_SA_STRUCTURE.md](docs/INSTALLER_SA_STRUCTURE.md).
 > Chaque structure a sa propre base de données et reçoit automatiquement les mises à jour. Licence libre **GNU AGPL v3** (fichier `LICENSE`).
 >
-> Mise à disposition **gratuitement et sans contrepartie** par la Mosquée Attawbah (Vendôme). Don possible, si vous le souhaitez, directement à la mosquée : https://www.helloasso.com/associations/association-cultuelle-musulmane-vendomoise/formulaires/8
+> Mise à disposition **gratuitement et sans contrepartie**. Don possible, si vous le souhaitez : il est versé directement à une mosquée, sans intermédiaire : https://www.helloasso.com/associations/association-cultuelle-musulmane-vendomoise/formulaires/8
 
 Gestion d'une madrassa, d'une école ou d'une structure associative (de quelques dizaines à quelques centaines de familles) : appel, notes, bulletins, vie scolaire,
 cotisations (paiement en ligne HelloAsso ou PayPal), demandes des professeures validées par la direction / le secrétariat.

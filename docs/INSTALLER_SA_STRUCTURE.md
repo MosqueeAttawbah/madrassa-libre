@@ -6,13 +6,13 @@ Ce guide permet à une madrassa, une école ou une association d'avoir **sa prop
 - **Compétences :** aucune en programmation. Il suffit de savoir copier-coller.
 - **Coût :** 0 € avec les offres gratuites de GitHub, Supabase et Vercel, suffisantes pour une école de quelques centaines d'élèves.
 
-> **Mise à disposition gratuite et sans contrepartie** par la Mosquée Attawbah (Vendôme). Si l'application vous rend service,
-> vous pouvez, si vous le souhaitez, faire un don directement à la mosquée : https://www.helloasso.com/associations/association-cultuelle-musulmane-vendomoise/formulaires/8
+> **Mise à disposition gratuite et sans contrepartie.** Si l'application vous rend service, vous pouvez, si vous le souhaitez,
+> faire un don : il est versé directement à une mosquée, sans intermédiaire : https://www.helloasso.com/associations/association-cultuelle-musulmane-vendomoise/formulaires/8
 
 > **Ce qui est mis à disposition, c'est l'application (l'interface), vide.** Vos données (familles, élèves, notes, paiements) restent **chez vous**,
 > dans **votre propre** base Supabase, que vous créez à l'étape 2 et que vous remplissez vous-même (étape 6 : import Excel ou saisie).
 > Seul **l'administrateur de votre structure**, titulaire des comptes GitHub, Supabase et Vercel, y a accès. Ni les auteurs de l'application,
-> ni la Mosquée Attawbah, ni les autres structures ne peuvent les voir. Dans l'application, chaque compte ne voit que ce que son rôle permet
+> ni les autres structures ne peuvent les voir. Dans l'application, chaque compte ne voit que ce que son rôle permet
 > (voir [Les comptes et leurs droits](#6-bis-les-comptes-et-leurs-droits)).
 > Seule exception, que vous pouvez désactiver : le texte des suggestions (bugs, idées) est transmis aux auteurs, **sans le nom de la personne**.
 
@@ -58,7 +58,7 @@ Choisissez dès maintenant :
 
 ## 1. Copier le dépôt sur GitHub
 
-1. Connecté à GitHub, ouvrez **https://github.com/MosqueeAttawbah/madrassa-libre**.
+1. Connecté à GitHub, ouvrez **https://github.com/waqf-dev/madrassa-libre**.
 2. Cliquez **Fork** (en haut à droite), puis **Create fork**.
    - **Variante privée :** si vous préférez que votre copie ne soit pas publique, utilisez plutôt **https://github.com/new/import**. Collez l'adresse du dépôt, choisissez **Private**, puis cliquez **Begin import**. Les mises à jour automatiques fonctionnent de la même façon.
 3. 📝 Notez l'adresse de votre copie, par exemple `https://github.com/mamosquee/madrassa`.
@@ -437,7 +437,7 @@ Copiez tout le bloc ci-dessous dans Claude, en remplaçant ce qui est entre croc
 
 ```text
 Tu vas installer pour notre structure l'application libre Madrassa, en suivant le guide officiel :
-https://github.com/MosqueeAttawbah/madrassa-libre/blob/main/docs/INSTALLER_SA_STRUCTURE.md
+https://github.com/waqf-dev/madrassa-libre/blob/main/docs/INSTALLER_SA_STRUCTURE.md
 Lis-le en entier avant de commencer, et suis-le étape par étape, dans l'ordre.
 
 Notre structure : [nom de l'école], association [nom de l'association].
@@ -455,7 +455,7 @@ Ce que j'attends :
    ne les écris jamais dans un fichier ni dans la conversation. Note seulement leur nom et où ils sont rangés.
 3. Lis tous les fichiers du dossier courant (listes d'élèves, de familles, paiements, classes, professeurs)
    et reporte ces données dans le modèle d'import :
-   https://github.com/MosqueeAttawbah/madrassa-libre/raw/main/public/modele_import_madrassa.xlsx
+   https://github.com/waqf-dev/madrassa-libre/raw/main/public/modele_import_madrassa.xlsx
    Respecte exactement ses colonnes. Signale-moi les doublons, les informations manquantes ou douteuses,
    et attends mon accord avant d'importer.
 4. Dans l'application : remplis Administration → Structure (avec le fichier texte, le logo et le règlement du dossier),

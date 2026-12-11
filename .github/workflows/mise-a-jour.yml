@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      DEPOT_SOURCE: ${{ vars.DEPOT_SOURCE || 'https://github.com/MosqueeAttawbah/madrassa-libre.git' }}
+      DEPOT_SOURCE: ${{ vars.DEPOT_SOURCE || 'https://github.com/waqf-dev/madrassa-libre.git' }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       PROJET: ${{ vars.SUPABASE_PROJECT_REF }}
